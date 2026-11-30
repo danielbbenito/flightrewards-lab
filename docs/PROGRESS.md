@@ -1,0 +1,90 @@
+# Progress
+
+## Current phase: 0 — Environment and repository reconnaissance (blocked on Docker install)
+
+## Context for a new session
+- Brief: docs/PROJECT_BRIEF.md (updated 2026-11-30). It replaces the Next.js/NestJS/analytics plan.
+- Planned architecture: docs/ARCHITECTURE.md. No application code exists yet.
+- Daniel's assessment date isn't confirmed; plan assumes ≥ 14 days from 2026-11-30.
+- Daniel is also building a portfolio site (separate repo) in parallel. Time is shared between the two.
+
+## Phase 0 checks (run 2026-11-30 in PowerShell on Daniel's PC)
+
+| Tool | Result |
+|---|---|
+| Node.js | v26.13.1 ✅ |
+| npm | 11.20.0 ✅ |
+| Git | 2.39.3 ✅ (works; older but fine) |
+| Docker / Docker Compose | **not installed** ❌ |
+| WSL | **not installed** ❌ (Docker Desktop needs WSL 2) |
+| PostgreSQL on Windows | not installed. Not needed: it runs in Docker, and `psql` runs inside the container. |
+| Virtualization | a hypervisor is already running (HypervisorPresent = True), so WSL 2 should work |
+| Hardware | 64 GB RAM, 308 GB free on C:, i7-12700 (plenty for Docker) |
+| winget | available |
+
+**Blocker:** install WSL 2 and Docker Desktop (Daniel does this; it needs admin rights and a restart).
+
+Phase 0 is done when `docker --version`, `docker compose version` and `docker run --rm hello-world` all succeed and Daniel passes the Phase 0 retention test.
+
+## Superseded from the earlier brief
+Next.js → React + Vite. NestJS → Express. Prisma/TypeORM → `pg` with raw parameterized SQL. GA4/PostHog analytics → dropped (Phase 12 "reporting" is SQL aggregation, not product analytics). Docker: optional → core, from Phase 1. Vercel/hosting → not needed. Docs set → README, ARCHITECTURE, LEARNING_NOTES, ASSESSMENT_PROTOCOLS, INTERVIEW_PREP, PROGRESS.
+
+## Decisions waiting
+- **TypeScript (recommended) vs JavaScript.** Reasons for TS: Daniel thinks in C# types; types catch mistakes in AI-generated code; most professional React/Node repos use TS; Vite supports it out of the box; Node 26 runs `.ts` files directly (type stripping), so no extra build step in the backend container. Costs: one more thing to learn (`tsconfig`, type errors), and only erasable TS syntax works in Node (no `enum`). TS is JavaScript plus annotations, so reading a plain-JS starter repo stays easy. Keep types simple: interfaces for request/response shapes and DB rows, no clever generics.
+
+## Roadmap (phases from brief §20; not one phase per day)
+
+| Phase | What | Tier |
+|---|---|---|
+| 0 | Tools, Docker install, architecture overview | — |
+| 1 | Vertical slice in Compose: React → Express → Postgres → one row back on screen | A |
+| 2 | Schema, migrations, deterministic seed | A |
+| 3 | `GET /api/flights` with validation, filters, sorting | A |
+| 4 | React search form + results | A |
+| 5 | Pagination, stale-request handling, double-submit | A |
+| 6 | Alert CRUD (demo user) | A |
+| 7 | Tests, Docker persistence check, Tier A review | A |
+| 8 | Registration, login, sessions, ownership | B |
+| 10 | Simulated external flight API (timeouts, validation, retries) | B |
+| 12 | Reporting with JOIN / GROUP BY / aggregates | B |
+| 14 | Debugging exercises (planted defects) | — |
+| 15 | Full technical defence | — |
+| 16 | Timed 5-hour mock on an unfamiliar spec | — |
+| 9, 11, 13 | Saved flights/searches, alert matching + notifications, extra improvements | deferred |
+
+**Why defer 9 and 11:** they mostly repeat patterns from 6 (CRUD) and add background-job design. Auth (8), external APIs (10), aggregation (12) and debugging (14) are each a distinct, plausible assessment shape. Pick 9/11 back up if time remains.
+
+## Minimum Tier A (what "done" means before Tier B)
+`docker compose up` from a fresh clone + `.env` copy starts all three services; migrations and seed run; search works with origin, destination, date, passengers, max points, sort and pagination; loading/error/empty states show; bad input gets a 400 with field errors; alerts can be created, listed, edited, paused and deleted for the demo user and survive `docker compose down` / `up`; a few automated tests pass; README setup steps work as written.
+
+## Flexible 14-day plan (adjust to real progress)
+
+| Day | Focus |
+|---|---|
+| 1 | Phase 0: install Docker, images vs containers, ports, retention test |
+| 2 | Phase 1: vertical slice in Compose; trace one request end to end |
+| 3 | Phase 2: schema, constraints, migrations, seed; SQL practice in `psql` |
+| 4 | Phase 3: search API, parameterized dynamic WHERE, validation |
+| 5 | Phase 4: React search UI; mock walkthrough: "search over a supplied dataset" |
+| 6 | Phase 5: pagination, stale requests; EXPLAIN ANALYZE |
+| 7 | Phase 6: alert CRUD end to end |
+| 8 | Phase 7: tests + Tier A review; 2-hour mini-mock (CRUD on a new resource) |
+| 9 | Phase 8: auth + ownership; test unauthorized access |
+| 10 | Phase 10: external API simulation; Phase 14 debugging drills (Docker + backend) |
+| 11 | Phase 12: reporting queries; Phase 14 drills (frontend + DB) |
+| 12 | Phase 16: full 5-hour timed mock on an unfamiliar spec |
+| 13 | Defence interview on the mock, fix weak spots |
+| 14 | Phase 15: full defence of the main app; buffer |
+
+If the assessment date lands earlier, cut from the bottom: keep Tier A, one debugging session and one timed mock.
+
+## Highest-priority knowledge gaps (based on what Daniel reported; not tested yet)
+1. Docker: never used; it's on the confirmed stack.
+2. Express request lifecycle: middleware order, error propagation, central error handler.
+3. SQL beyond basic CRUD: dynamic filters with placeholders, pagination, constraints, migrations.
+4. React async state: `useEffect`, overlapping requests, updating state after mutations.
+5. Reading an unfamiliar repo quickly (entry points, scripts, config).
+6. JS testing tools (none used yet).
+
+## Retention test results
+_None yet._

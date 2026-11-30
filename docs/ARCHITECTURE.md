@@ -1,0 +1,131 @@
+# Architecture — Reward Flight Search & Alert Manager
+
+> Status: **planned (Phase 0)**. No application code exists yet. Every file named below is a plan, and this doc gets corrected to match the real code as each phase lands.
+
+## Level 0 — one sentence
+
+A browser app where a user searches fictional reward-flight seats and manages flight alerts; a Node.js API applies the rules and a PostgreSQL database stores the data, and Docker Compose starts all three with one command.
+
+## Level 1 — three responsibilities
+
+1. **React (frontend, runs in the browser)** shows the search form, results and alerts, and collects what the user types.
+2. **Node.js + Express (backend API)** receives HTTP requests, validates them, applies business rules and answers with JSON.
+3. **PostgreSQL (database)** stores airports, airlines, flights, availability and alerts, and does the filtering, sorting and paging.
+
+**Docker** isn't a fourth layer of the app. It's the infrastructure that runs those three as separate containers, wires them onto one private network and keeps the database's files on a named volume.
+
+## Level 2 — nine sub-responsibilities
+
+| # | Responsibility |
+|---|---|
+| 1.1 | Collect search and alert criteria from form inputs and hold them in component state. |
+| 1.2 | Turn that state into HTTP requests to the API and track loading / error / success. |
+| 1.3 | Render results, pagination and the alert list, and keep the screen in sync after create/update/delete. |
+| 2.1 | Route each request (method + path) to the right handler and parse its params, query string and JSON body. |
+| 2.2 | Validate input and enforce business rules, answering 400/404/409 with clear messages when they fail. |
+| 2.3 | Run parameterized SQL through a connection pool and turn database errors into safe HTTP responses. |
+| 3.1 | Define the schema: tables, keys, relationships and constraints, created by migrations. |
+| 3.2 | Load deterministic fictional seed data with dates that stay in the future. |
+| 3.3 | Answer search queries efficiently: JOINs, WHERE, ORDER BY, LIMIT/OFFSET, indexes, transactions. |
+
+## Level 3 — concrete details
+
+**1.1 Collect criteria**
+- 1.1.1 Each input is a *controlled input*: its value comes from `useState` and `onChange` writes it back.
+- 1.1.2 The airport dropdowns are filled from `GET /api/airports`, not hardcoded in React.
+- 1.1.3 Light browser-side checks (required fields, passengers ≥ 1) give fast feedback only. The API re-checks everything.
+
+**1.2 Talk to the API**
+- 1.2.1 Build the URL with `URLSearchParams`, e.g. `/api/flights?origin=MNL&destination=NRT&date=…&passengers=2`.
+- 1.2.2 `fetch` + `async/await` + `try/catch`. `fetch` does **not** throw on 404/500, so code must check `response.ok`.
+- 1.2.3 One status value (`idle | loading | success | error`) decides which UI shows. Stale or overlapping responses get handled in Phase 5 (`AbortController`).
+
+**1.3 Render and stay in sync**
+- 1.3.1 Results render with `.map()` and a stable `key` (the availability row id).
+- 1.3.2 Sort and page controls change state, which triggers a new request; the *server* sorts and pages.
+- 1.3.3 After an alert is created/edited/deleted, local state is updated from the API's response, not from what the form assumed.
+
+**2.1 Routing**
+- 2.1.1 An entry file creates the Express app, registers `express.json()`, routers and the error handler, then listens on `PORT`.
+- 2.1.2 One router per resource: `/api/health`, `/api/airports`, `/api/flights`, `/api/alerts`.
+- 2.1.3 Handlers read `req.params`, `req.query` (always strings), `req.body`, call a service and reply with `res.status(…).json(…)`.
+
+**2.2 Validation and rules**
+- 2.2.1 Query strings are converted and checked (dates, integers, allowed cabin values, page-size cap) → 400 with per-field errors.
+- 2.2.2 Business rules live in services: origin ≠ destination, date range in order, points > 0. Duplicate-alert prevention comes later.
+- 2.2.3 **Demo user (teaching shortcut, not security):** a fixed user id stands in for "the logged-in user" until Phase 8 replaces it with real auth and ownership checks in the SQL `WHERE`.
+
+**2.3 Database access**
+- 2.3.1 One shared `pg.Pool`, configured from the `DATABASE_URL` environment variable.
+- 2.3.2 Values go in as `$1, $2…` placeholders. Column names for `ORDER BY` can't be placeholders, so they come from a fixed allow-list.
+- 2.3.3 Errors flow to one error middleware: validation → 400, not found → 404, unique violation (`23505`) → 409, anything else → 500 with a generic message (details only in server logs).
+
+**3.1 Schema**
+- 3.1.1 Tables: `airports`, `airlines`, `flights`, `flight_availability`, `alerts` (`users` arrives with the demo user, gets passwords in Phase 8). Whether flights and availability stay split is decided in Phase 2.
+- 3.1.2 Constraints: primary keys, foreign keys with deliberate `ON DELETE` behaviour, `UNIQUE` (IATA code; airline + flight number + departure), `CHECK` (seats ≥ 0, points > 0, origin <> destination).
+- 3.1.3 Migrations are numbered `.sql` files applied in order and recorded in a `schema_migrations` table, so each runs once.
+
+**3.2 Seed data**
+- 3.2.1 Reference data (airports, airlines) is fixed; flights are generated from a fixed random seed so every run produces the same rows.
+- 3.2.2 Dates are offsets from "today" at seed time, so a search always has future flights. (Deterministic *shape*, relative *dates*.)
+- 3.2.3 Re-seeding is explicit and never deletes the Docker volume.
+
+**3.3 Querying**
+- 3.3.1 Search = `SELECT … FROM flights JOIN airports … JOIN airlines … WHERE … ORDER BY … LIMIT … OFFSET …`, plus a `COUNT(*)` for total pages.
+- 3.3.2 An index on (origin, destination, departure) is added only after `EXPLAIN ANALYZE` shows it's needed, with before/after numbers recorded.
+- 3.3.3 Multi-step writes (e.g. update availability + insert notification in Phase 11) run in one transaction.
+
+## Docker — how the pieces are coordinated
+
+| Compose service | Image | Inside the network | From your Windows PC |
+|---|---|---|---|
+| `db` | official `postgres` image | `db:5432` | `localhost:5432` (for inspection only) |
+| `api` | built from `backend/Dockerfile` | `api:3000` | `localhost:3000` |
+| `web` | built from `frontend/Dockerfile` (Vite dev server) | `web:5173` | `localhost:5173` ← open this in the browser |
+
+- `api` connects to `postgres://…@db:5432/…`. `db` is a Compose service name; Docker's internal DNS resolves it. Inside the `api` container, `localhost` means the `api` container itself, not your PC and not the database.
+- The browser runs on Windows, outside the Docker network, so it can't resolve `api`. It calls `localhost:5173/api/...`, and the Vite dev server (inside the network) proxies that to `http://api:3000`.
+- `db` has a `pg_isready` healthcheck, and `api` waits for `service_healthy`. A *running* Postgres container isn't necessarily *ready* to accept connections.
+- Postgres data lives on the named volume `pgdata`. `docker compose down` keeps it; `docker compose down -v` **deletes it**.
+- In development, source folders are bind-mounted, so code edits don't need a rebuild. Changing `package.json` or a Dockerfile does.
+- Settings come from `.env` (gitignored). `.env.example` (committed) lists the names with safe placeholder values.
+
+## Planned repository structure
+
+```
+flightrewards-lab/
+├── docker-compose.yml        # the three services, network, volume
+├── .env.example              # variable names + safe sample values (committed)
+├── README.md
+├── docs/
+├── backend/
+│   ├── Dockerfile
+│   ├── package.json
+│   ├── migrations/           # 001_init.sql, 002_…sql
+│   ├── src/
+│   │   ├── server.ts         # entry: starts listening
+│   │   ├── app.ts            # builds the Express app (importable by tests without listening)
+│   │   ├── db/pool.ts        # the shared pg Pool
+│   │   ├── db/migrate.ts     # applies migrations in order
+│   │   ├── db/seed.ts        # deterministic seed
+│   │   ├── routes/           # HTTP only: parse request, call service, send response
+│   │   ├── services/         # validation + business rules + SQL for one resource
+│   │   └── middleware/errorHandler.ts
+│   └── test/
+└── frontend/
+    ├── Dockerfile
+    ├── vite.config.ts        # includes the /api proxy to http://api:3000
+    └── src/
+        ├── main.tsx, App.tsx
+        ├── api/client.ts     # every fetch call lives here
+        └── components/       # SearchForm, ResultsList, Pagination, AlertsPage, AlertForm
+```
+
+Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A separate repository layer only earns its place if services get large or SQL needs to be shared, and that call gets made with evidence, not up front.
+
+## Open decisions
+
+- **TypeScript vs JavaScript:** recommendation in PROGRESS.md; decided before Phase 1.
+- **Flights vs availability split:** Phase 2.
+- **Test runner:** proposed Vitest (+ Supertest for HTTP); decided in Phase 1.
+- **Image versions** (node, postgres): pinned to current LTS/stable tags at Phase 1 after checking they exist.
