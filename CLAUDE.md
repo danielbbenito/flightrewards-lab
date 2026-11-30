@@ -1,30 +1,32 @@
-# CLAUDE.md — FlightRewards Lab
+# CLAUDE.md — Reward Flight Search & Alert Manager (assessment prep)
 
-Read this at the start of every session, then docs/PROJECT_STATUS.md (once it exists). The full brief is docs/PROJECT_BRIEF.md; where this file is shorter, the brief has the detail.
+Read this at the start of every session, then docs/PROGRESS.md. The full brief is docs/PROJECT_BRIEF.md (updated 2026-11-30; it replaces the earlier Next.js/NestJS/analytics plan).
 
 ## What this is
-A small reward-flight search + alert-tracking app on **simulated data**, built by Daniel (Unity/C# dev, ~5 years, beginner at web dev) as an educational project and interview showcase for a Full Stack Engineer (AI-Native, Growth-Focused) role at Reward Flight Finder.
-- Not affiliated with Reward Flight Finder; never imitate its branding or UI. Label all flights, points, schedules and notifications as simulated/demo data.
-- No real airline APIs, scraping, proprietary data, or paid integrations. No paid cloud resources without Daniel's explicit approval.
-- Separate from Daniel's portfolio site (C:\Users\User\source\portfolio). Don't touch that repo from here.
+A practice full-stack app built to prepare Daniel for a 5-hour, AI-assisted technical assessment at Reward Flight Finder (stack known from another applicant's invitation: React, Node.js, Docker, PostgreSQL; his own date isn't confirmed, assume ≥ 2 weeks). It's a reward-flight search + alert manager on **fictional data**. The goal is Daniel's technical ownership (understand, trace, debug, modify, defend), not feature count.
+- Not affiliated with Reward Flight Finder; never imitate it. Never present practice scenarios as real or leaked assessment content.
+- No paid APIs or cloud resources. Separate from Daniel's portfolio repo (C:\Users\User\source\portfolio); don't touch it from here.
 
-## Stack
-Next.js + React + TypeScript (web), NestJS + TypeScript (api), PostgreSQL, one ORM (pick Prisma or TypeORM, justify, log it), GA4 + PostHog, Git. Established auth + password-hashing libraries only; no custom crypto. Docker/Redis/BullMQ/AWS/CI only if they don't delay the core.
+## Stack (practice choices; only React/Node/Docker/Postgres are confirmed)
+React + Vite, Node.js + Express, PostgreSQL via `pg` with parameterized SQL, plain-SQL migrations, deterministic seed, Docker Compose (db, api, web), npm, ESLint, an automated test runner. Discuss any other library before adding it. No Next.js/NestJS/Prisma/AWS.
 
-## Priorities (interview may be < 1 month away)
-1. Frontend ↔ backend ↔ database integration. 2. Flight search. 3. Authenticated alert CRUD with backend ownership checks. 4. Analytics (event schema first; intent vs confirmed-outcome events; funnel; UTM; no PII; local dev mode that logs events without sending). 5. Performance + technical SEO (measured, never invented). 6. Daniel understanding and explaining it. 7. Deployment.
-Phases 1–6 in the brief, built as vertical slices. Phases 1–3 must stand alone as a showcase. If something gets complicated, explain the blocker and pick a smaller version that still shows the concept.
+## Scope
+Tier A first (search with filters/sort/pagination, loading/error/empty states, backend validation, alert CRUD with a clearly labelled demo user, tests, reproducible Docker setup). Tier B (auth, ownership, external-API simulation, alert matching, reporting) only after Tier A. Tier C improvements only with a stated problem and evidence.
 
-## Working agreement
-- Daniel is product owner; Claude is mentor + implementation partner and does most of the implementation.
-- Teaching: for each new concept — what it is, why we need it, where it's used, how it talks to other parts, what can go wrong, how to verify. Unity/C# analogies when they genuinely help. At most 1–2 new concepts per step.
-- Per feature, point Daniel to a few important files and explain unfamiliar syntax there. Label code as boilerplate / app logic / security-sensitive / config / DB access / UI.
-- Show full request flows (React handler → HTTP → Nest controller/guards → service → Postgres → response → React state).
-- After each major phase: 3–5 short check questions.
-- Windows + PowerShell. Give exact commands, say where to run them, don't assume anything is installed.
-- After changes: run available checks, report what actually ran, list failures, give manual verification steps. Distinguish written vs executed vs verified. Never fabricate output, results, events, screenshots or measurements.
-- No destructive DB resets without approval. Never commit secrets (.env is gitignored).
-- Small, logical commits with readable messages.
+## Teaching method (brief §8–10)
+- Hierarchy for major systems: 1 sentence → 3 responsibilities → 9 → 27 details (don't pad) → files → functions → execution trace → decisions → testing → interview defence. Shorter for minor changes.
+- Phase steps: objective → architecture → plan (new/modified files, deps, DB changes, flow, checks) → implement only this phase → verify → teach the actual code → retention test → git checkpoint.
+- Retention test at the end of each phase: open-ended, includes one small code-writing exercise. Don't advance on a fundamental misunderstanding; re-explain differently and retest with fresh questions.
+- Unity/C# comparisons when useful, and say where they break. Label where each thing comes from (JS language / React / Node / Express / Postgres / Docker / dependency / our code).
+- Daniel is an experienced Unity/C# dev (~4 yrs), new to web. Not a programming beginner. Pacing: at most 1–2 new concepts per step.
 
-## Docs to keep current (concise, incremental)
-README.md, docs/ARCHITECTURE.md, API.md, ANALYTICS.md, ENGINEERING_DECISIONS.md (problem → approach → reasoning → alternatives → trade-offs → limitations), TESTING.md, PERFORMANCE.md, INTERVIEW_NOTES.md (honest: existing experience vs AI-assisted vs understood vs still learning; never "production airline experience"), LEARNING_BACKLOG.md, PROJECT_STATUS.md (phase, done, verified, blockers, priorities, key paths, commands, next step).
+## Rules
+- Windows + PowerShell. Every command says where it runs (project root, backend/, frontend/, inside a container, psql session).
+- Never claim something ran or passed unless it did. Separate written / executed / verified.
+- Debug from evidence: reproduce → logs → trace → first failing point → smallest fix → re-verify → regressions.
+- Never delete the Postgres volume (`docker compose down -v`) or reset data without Daniel's explicit OK. Explain destructive commands first.
+- No secrets in committed files; `.env` is gitignored, `.env.example` is committed.
+- Small, logical commits. Ordinary Markdown, no widgets.
+
+## Docs (update at milestones, keep true to the code)
+README.md, docs/ARCHITECTURE.md, docs/LEARNING_NOTES.md, docs/ASSESSMENT_PROTOCOLS.md, docs/INTERVIEW_PREP.md, docs/PROGRESS.md (phase, verified features, retention results, weaknesses, context for the next session).
