@@ -16,7 +16,7 @@ Tier A first (search with filters/sort/pagination, loading/error/empty states, b
 ## Teaching method (brief §8–10)
 - Hierarchy for major systems: 1 sentence → 3 responsibilities → 9 → 27 details (don't pad) → files → functions → execution trace → decisions → testing → interview defence. Shorter for minor changes.
 - Phase steps: objective → architecture → plan (new/modified files, deps, DB changes, flow, checks) → implement only this phase → verify → teach the actual code → retention test → git checkpoint.
-- Retention test at the end of each phase: open-ended, includes one small code-writing exercise. Don't advance on a fundamental misunderstanding; re-explain differently and retest with fresh questions.
+- **Quiz at the end of every reply (Daniel's rule, 2026-11-30):** 3–4 short questions on what that reply taught, skewed toward interview questions ("explain in your own words", "why", "what happens if"); include a small code-writing item once code is involved. Grade his answers at the start of the next reply. Any miss → re-explain differently, then fresh new questions on the same concepts until he scores perfect. The build keeps going regardless of quiz results; only the quiz topic is gated. Record results in docs/PROGRESS.md.
 - Unity/C# comparisons when useful, and say where they break. Label where each thing comes from (JS language / React / Node / Express / Postgres / Docker / dependency / our code).
 - Daniel is an experienced Unity/C# dev (~4 yrs), new to web. Not a programming beginner. Pacing: at most 1–2 new concepts per step.
 

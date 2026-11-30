@@ -6,7 +6,8 @@
 - Brief: docs/PROJECT_BRIEF.md (updated 2026-11-30). It replaces the Next.js/NestJS/analytics plan.
 - Planned architecture: docs/ARCHITECTURE.md. No application code exists yet.
 - Daniel's assessment date isn't confirmed; plan assumes ≥ 14 days from 2026-11-30.
-- Daniel is also building a portfolio site (separate repo) in parallel. Time is shared between the two.
+- Daniel's portfolio site is finished (2026-11-30); this project + interview study get his full focus.
+- Quizzes: 3–4 questions at the end of every reply, retried with fresh questions until perfect; the build doesn't wait on them (see CLAUDE.md).
 
 ## Phase 0 checks (run 2026-11-30 in PowerShell on Daniel's PC)
 
