@@ -89,6 +89,7 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 
 ## Retention test results
 - 2026-11-30 Quiz 1 (image vs container, `--rm`, admin rights, localhost inside a container): not passed. Daniel couldn't recall the answers; I re-explained with a different analogy (built game vs running game) and set Quiz 1b on the same concepts.
+- 2026-11-30 Quiz 1b: 2/4. Correct: one image vs many containers; localhost inside a container (roughly). Missed: volumes keep DB data after the container is deleted; admin is needed for system changes. Quiz 1c re-tests those two.
 
 ## Install progress
 - 2026-11-30: `wsl --install --no-distribution` succeeded (WSL 3.0.5 + VirtualMachinePlatform); restart pending. Docker Desktop not installed yet.
