@@ -88,4 +88,7 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 6. JS testing tools (none used yet).
 
 ## Retention test results
-_None yet._
+- 2026-11-30 Quiz 1 (image vs container, `--rm`, admin rights, localhost inside a container): not passed. Daniel couldn't recall the answers; I re-explained with a different analogy (built game vs running game) and set Quiz 1b on the same concepts.
+
+## Install progress
+- 2026-11-30: `wsl --install --no-distribution` succeeded (WSL 3.0.5 + VirtualMachinePlatform); restart pending. Docker Desktop not installed yet.
