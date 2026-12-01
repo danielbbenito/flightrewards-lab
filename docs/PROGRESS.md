@@ -11,7 +11,8 @@ Phase 0 done 2026-12-01: Docker 29.10.1, Compose v5.8.1, `docker run --rm hello-
 ### Phase 1 step 2 — Express API in Compose (2026-12-01)
 - Files: `backend/package.json` (express 5.3, pg 8.23; dev: typescript 7.0, @types/*), `backend/src/server.ts` (GET /api/health → `SELECT now()`; 503 with safe message on DB failure), `backend/src/db.ts` (pg Pool from DATABASE_URL), `backend/Dockerfile` (node:26-alpine, `npm ci`, runs `node src/server.ts` with no build step), `backend/tsconfig.json` (type-check only), compose `api` service (port 3000, bind-mounted `src`, waits for db healthy).
 - Verified by Claude: `npm run typecheck` clean; `docker compose up -d --build` → api started after db healthy; `GET http://localhost:3000/api/health` → `{"status":"ok","dbTime":…}`; bind mount visible inside container. Stack then stopped with `docker compose down` (volume kept).
-- Not yet verified: the 503 path (db down), code edit + `restart` flow (that's Daniel's exercise).
+- Daniel's exercise ✅ (2026-12-01): added a `message` field to the health response, ran `docker compose restart api`, browser showed it. Edit + restart flow verified. (The test field is still in server.ts, uncommitted; remove before the next step.)
+- Not yet verified: the 503 path (db down).
 - Next step: React (Vite) `web` service that calls /api/health and shows the result.
 
 ## Context for a new session
@@ -107,6 +108,7 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 - From Quiz 2 onward, one question per quiz revisits an older concept (spaced review).
 - 2026-12-01 Quiz 2: 1/4. ✅ `down -v` deletes the volume (review). ❌ what `db` is (service name = network address), ❌ why secrets go in `.env` and which file is committed, ❌ Up vs healthy (healthcheck). Daniel got distracted mid-quiz; tip given to answer straight after reading. Quiz 2b re-tests the three misses.
 - Daniel did the persistence experiment himself (create table → down → up → row still there → dropped table) ✅.
+- 2026-12-01 Quiz 2b: 2/4. ✅ `.env` gitignored vs template committed (called it ".env.data"; it's `.env.example`). ✅ Up vs healthy + why the healthcheck matters. ❌ service-name mismatch (`postgres-server` vs `db`). ❌ explain `docker compose exec db psql -U flights -d flights` (partial). Daniel said he feels he has no context for anything → gave a one-page big-picture map before more new material. Quiz 2c re-tests the two misses.
 - Agreed: copy-pasting commands is fine. Instead, quizzes include "explain this command" items, and a small core set of commands should become recall-level.
 
 ## Install progress (cont.)
