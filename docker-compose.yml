@@ -1,7 +1,7 @@
 # Docker Compose: describes every container in this project and how they connect.
 # Run all commands from the project root (the folder this file is in).
 #
-# Phase 1: db (Postgres) + api (Express). The web service comes next.
+# Three services: db (Postgres) ← api (Express) ← web (React via Vite). Browser → web on :5173.
 
 services:
   # Service name "db" is also its address on the Compose network: other containers reach it at db:5432.
@@ -47,6 +47,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # The React app, served by Vite's dev server. Built from frontend/Dockerfile.
+  web:
+    build: ./frontend
+    environment:
+      # Vite forwards /api/... requests here. "api" = the service above, reachable inside Docker only.
+      API_PROXY_TARGET: http://api:3000
+    # The browser opens http://localhost:5173.
+    ports:
+      - "5173:5173"
+    # Live source folder, so Vite reloads the page when you edit a file in frontend/src.
+    volumes:
+      - ./frontend/src:/app/src
+    depends_on:
+      - api
 
 volumes:
   pgdata:
