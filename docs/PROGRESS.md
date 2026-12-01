@@ -1,6 +1,14 @@
 # Progress
 
-## Current phase: 0 — Environment and repository reconnaissance (blocked on Docker install)
+## Current phase: 1 — Minimal full-stack vertical slice (step 1: Postgres in Compose)
+
+Phase 0 done 2026-12-01: Docker 29.10.1, Compose v5.8.1, `docker run --rm hello-world` works on Daniel's PC.
+
+### Phase 1 step 1 — Postgres in Compose (2026-12-01)
+- Files: `docker-compose.yml` (service `db`, image `postgres:18`, named volume `pgdata`, `pg_isready` healthcheck, no published ports), `.env.example` (committed), `.env` (local, gitignored, random dev password).
+- Verified by Claude: `docker compose config` OK; `docker compose up -d db` → status `healthy`; `psql` query returned PostgreSQL 18.7; `docker compose down` removed the container and kept volume `flightrewards-lab_pgdata`.
+- Daniel's task: run it himself, plus the persistence experiment (create table → down → up → data still there).
+- Next step: Express API container that connects to `db:5432`.
 
 ## Context for a new session
 - Brief: docs/PROJECT_BRIEF.md (updated 2026-11-30). It replaces the Next.js/NestJS/analytics plan.
@@ -91,6 +99,8 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 - 2026-11-30 Quiz 1 (image vs container, `--rm`, admin rights, localhost inside a container): not passed. Daniel couldn't recall the answers; I re-explained with a different analogy (built game vs running game) and set Quiz 1b on the same concepts.
 - 2026-11-30 Quiz 1b: 2/4. Correct: one image vs many containers; localhost inside a container (roughly). Missed: volumes keep DB data after the container is deleted; admin is needed for system changes. Quiz 1c re-tests those two.
 - 2026-12-01 Quiz 1c: volumes ✅ (both questions), why not run everything as admin ✅. Missed: thought `npm install` needs ADMIN ("installing something = system change"). It only writes into the project folder (`node_modules`), so it's NORMAL. Quiz 1d re-tests admin vs normal.
+- 2026-12-01 Quiz 1d: 4/4 ✅. Admin vs normal passed. (Small refinement given: winget starts unelevated and the installer asks for admin only for the step that changes Windows.) All Phase 0 concepts passed.
+- From Quiz 2 onward, one question per quiz revisits an older concept (spaced review).
 
 ## Install progress (cont.)
 - 2026-12-01: WSL 3.0.5 verified after restart. Docker Desktop 4.101.0 installed via winget. Next: first launch, then the verify commands.
