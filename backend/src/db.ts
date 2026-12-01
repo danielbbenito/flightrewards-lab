@@ -8,3 +8,11 @@ import pg from 'pg'; // third-party package "pg" (node-postgres)
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
 });
+
+// If the database drops an idle connection (e.g. Postgres restarts), the pool emits an 'error' event.
+// In Node, an 'error' event with no listener crashes the whole process. Log it instead:
+// the pool discards the broken connection and opens a fresh one for the next query.
+// (Found 2026-12-02: `docker compose stop db` crashed the api with "Unhandled 'error' event".)
+pool.on('error', (err) => {
+  console.error('Idle database connection error:', err.message);
+});
