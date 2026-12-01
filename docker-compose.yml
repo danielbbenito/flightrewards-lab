@@ -1,7 +1,7 @@
 # Docker Compose: describes every container in this project and how they connect.
 # Run all commands from the project root (the folder this file is in).
 #
-# Phase 1, step 1: only the database. The api and web services come next.
+# Phase 1: db (Postgres) + api (Express). The web service comes next.
 
 services:
   # Service name "db" is also its address on the Compose network: other containers reach it at db:5432.
@@ -27,7 +27,26 @@ services:
       timeout: 3s
       retries: 10
 
-    # No "ports:" yet: nothing outside Docker needs to reach the database directly.
+    # No "ports:": nothing outside Docker needs to reach the database directly.
+
+  # The Express API. Built from backend/Dockerfile instead of a ready-made image.
+  api:
+    build: ./backend
+    environment:
+      # Host "db" = the service above. Inside this container, "localhost" would mean the api container itself.
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      PORT: 3000
+    # Publish container port 3000 on your PC's port 3000, so the browser can reach http://localhost:3000.
+    ports:
+      - "3000:3000"
+    # Bind mount: the container sees your live backend/src folder, so code edits only need
+    # "docker compose restart api", not a rebuild. (package.json changes DO need --build.)
+    volumes:
+      - ./backend/src:/app/src
+    # Don't start the API until the database reports healthy.
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:
