@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlightRewards Lab — Cheat Sheet</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f; }
+  h1 { margin-bottom: .25rem; } h2 { margin-top: 2rem; border-bottom: 2px solid #ddd; padding-bottom: .25rem; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0; }
+  th, td { border: 1px solid #ddd; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: #f4f4f6; }
+  code { font: 14px Consolas, monospace; background: #eef1f5; padding: 1px 5px; border-radius: 4px; cursor: pointer; }
+  code:hover { background: #dce6f5; }
+  code.copied { background: #c8f0d0; }
+  .block { position: relative; }
+  pre { background: #1e1e24; color: #f2f2f2; padding: .8rem 1rem; border-radius: 6px; overflow-x: auto; font: 14px Consolas, monospace; }
+  .btn { position: absolute; top: .4rem; right: .4rem; font: 12px system-ui; padding: 2px 8px; cursor: pointer; }
+  .tip { background: #fff8dc; border: 1px solid #eedc82; padding: .5rem .8rem; border-radius: 6px; }
+  hr { border: 0; border-top: 1px solid #eee; margin: 1.5rem 0; }
+  @media print { code { cursor: auto; } .btn, .tip { display: none; } }
+</style></head><body>
+<p class="tip">Tip: click any <code>grey code</code> to copy it. Dark blocks have a Copy button.</p>
+<h1>FlightRewards Lab — Cheat Sheet</h1>
+<p>Only things we've actually built or used. Grows as the project grows.</p>
+<p>Last updated: 2026-12-02 (Phase 1, step 2 done).</p>
+<hr>
+<h2>1. The big picture</h2>
+<p><strong>The app:</strong> a website for searching fictional reward flights and saving alerts. It is three programs that talk to each other.</p>
+<table><thead><tr><th>Service</th><th>Tech</th><th>Job</th><th>Game analogy</th><th>Status</th></tr></thead><tbody><tr><td><code class="cp" title="Click to copy">web</code></td><td>React (Vite)</td><td>The screen the user sees and clicks</td><td>Game client</td><td>not built yet</td></tr><tr><td><code class="cp" title="Click to copy">api</code></td><td>Node + Express</td><td>Receives requests, applies rules, talks to the DB</td><td>Game server</td><td>✅</td></tr><tr><td><code class="cp" title="Click to copy">db</code></td><td>PostgreSQL</td><td>Stores data permanently</td><td>Save file</td><td>✅</td></tr></tbody></table>
+<p><strong>One click, end to end:</strong></p>
+<div class="block"><button class="btn">Copy</button><pre>browser → web (React) → GET /api/... → api (Express) → SQL query → db (Postgres)
+browser ← web draws it ← JSON        ← api            ← rows      ←</pre></div>
+<p><strong>Docker</strong> runs each program in its own box (container), so it works the same on any PC. <strong>Compose</strong> (<code class="cp" title="Click to copy">docker-compose.yml</code>) starts all the boxes with one command and lets them talk to each other.</p>
+<hr>
+<h2>2. Words</h2>
+<table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>image</td><td>The packaged program (like a built game). Doesn't run by itself.</td></tr><tr><td>container</td><td>A running copy of an image (like a running game). Many containers can come from one image.</td></tr><tr><td>volume</td><td>Storage outside the container; survives container deletion. Our DB data lives in volume <code class="cp" title="Click to copy">pgdata</code>.</td></tr><tr><td>service</td><td>One program listed in <code class="cp" title="Click to copy">docker-compose.yml</code> (<code class="cp" title="Click to copy">db</code>, <code class="cp" title="Click to copy">api</code>). Its name is also its network address.</td></tr><tr><td>port</td><td>A numbered door on a machine. <code class="cp" title="Click to copy">3000:3000</code> = your PC's port 3000 leads to the container's port 3000.</td></tr><tr><td>healthcheck</td><td>A command Docker repeats to ask "is it actually ready?" (we use <code class="cp" title="Click to copy">pg_isready</code>).</td></tr><tr><td>Up vs healthy</td><td>Up = the process started. Healthy = the healthcheck passed, so it's ready for work.</td></tr><tr><td>request / response</td><td>What the browser asks for / what it gets back.</td></tr><tr><td>route</td><td>"When this URL is requested, run this function": <code class="cp" title="Click to copy">app.get('/api/health', ...)</code>.</td></tr><tr><td>JSON</td><td>The text format answers come back in: <code class="cp" title="Click to copy">{"status":"ok"}</code>.</td></tr><tr><td>SQL query</td><td>A question you ask the database: <code class="cp" title="Click to copy">SELECT now()</code>.</td></tr><tr><td>connection pool</td><td>A few DB connections kept open and reused, instead of reconnecting for every request.</td></tr><tr><td>bind mount</td><td>The container sees a live folder from your PC (<code class="cp" title="Click to copy">./backend/src</code>), so edits only need a restart.</td></tr><tr><td>503</td><td>HTTP status "service unavailable". Our API returns it when the DB can't be reached.</td></tr></tbody></table>
+<hr>
+<h2>3. Addresses: who can reach what</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Address</th></tr></thead><tbody><tr><td>Your browser</td><td>api</td><td><code class="cp" title="Click to copy">http://localhost:3000</code></td></tr><tr><td>api container</td><td>db container</td><td><code class="cp" title="Click to copy">db:5432</code> (the service name)</td></tr><tr><td>Inside any container</td><td>itself</td><td><code class="cp" title="Click to copy">localhost</code> (NOT your PC, NOT other containers)</td></tr><tr><td>Your browser</td><td>db</td><td>not possible: no <code class="cp" title="Click to copy">ports:</code> on db, on purpose</td></tr></tbody></table>
+<hr>
+<h2>4. Commands</h2>
+<p>Run in a <strong>NORMAL</strong> PowerShell, from the project folder:</p>
+<div class="block"><button class="btn">Copy</button><pre>cd C:\Users\User\source\flightrewards-lab</pre></div>
+<table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code class="cp" title="Click to copy">docker compose up -d</code></td><td>Start all services in the background (<code class="cp" title="Click to copy">-d</code> = detached; you get your prompt back).</td></tr><tr><td><code class="cp" title="Click to copy">docker compose up -d --build</code></td><td>Same, but rebuild images first. Needed after changing <code class="cp" title="Click to copy">package.json</code> or a <code class="cp" title="Click to copy">Dockerfile</code>.</td></tr><tr><td><code class="cp" title="Click to copy">docker compose ps</code></td><td>List running services and whether they're healthy.</td></tr><tr><td><code class="cp" title="Click to copy">docker compose logs api</code></td><td>Show what the api printed. Add <code class="cp" title="Click to copy">-f</code> to keep following new lines (Ctrl+C to stop following).</td></tr><tr><td><code class="cp" title="Click to copy">docker compose restart api</code></td><td>Restart one service. Enough after editing files in <code class="cp" title="Click to copy">backend/src</code>.</td></tr><tr><td><code class="cp" title="Click to copy">docker compose exec db psql -U flights -d flights</code></td><td>Open a SQL chat inside the running db container. <code class="cp" title="Click to copy">exec</code> = run a command inside an already-running container; <code class="cp" title="Click to copy">db</code> = which service; <code class="cp" title="Click to copy">psql</code> = Postgres's text client; <code class="cp" title="Click to copy">-U</code> = user; <code class="cp" title="Click to copy">-d</code> = database. Type <code class="cp" title="Click to copy">\q</code> to leave.</td></tr><tr><td><code class="cp" title="Click to copy">docker compose down</code></td><td>Stop and remove the containers. <strong>Data is kept</strong> (volume survives).</td></tr><tr><td><code class="cp" title="Click to copy">docker compose down -v</code></td><td>⚠️ Also deletes volumes = <strong>deletes all database data.</strong> Never without a deliberate decision.</td></tr><tr><td><code class="cp" title="Click to copy">docker compose config</code></td><td>Print the final Compose file with <code class="cp" title="Click to copy">.env</code> values filled in. Good for checking typos.</td></tr></tbody></table>
+<p><strong>Normal vs Admin PowerShell:</strong> Normal for everyday work (<code class="cp" title="Click to copy">git</code>, <code class="cp" title="Click to copy">npm</code>, <code class="cp" title="Click to copy">docker</code>). Admin only for changing Windows itself (e.g. <code class="cp" title="Click to copy">wsl --install</code>). <code class="cp" title="Click to copy">npm install</code> is Normal: it only writes into the project's <code class="cp" title="Click to copy">node_modules</code> folder.</p>
+<hr>
+<h2>5. Files</h2>
+<table><thead><tr><th>File</th><th>Purpose</th></tr></thead><tbody><tr><td><code class="cp" title="Click to copy">docker-compose.yml</code></td><td>Lists the services, their settings, ports, volumes, and start order.</td></tr><tr><td><code class="cp" title="Click to copy">.env</code></td><td>Real secrets (DB password). <strong>Gitignored: never committed.</strong></td></tr><tr><td><code class="cp" title="Click to copy">.env.example</code></td><td>Committed template showing which settings exist, with fake values.</td></tr><tr><td><code class="cp" title="Click to copy">backend/Dockerfile</code></td><td>Recipe for building the api image (Node 26, <code class="cp" title="Click to copy">npm ci</code>, copy code, run).</td></tr><tr><td><code class="cp" title="Click to copy">backend/package.json</code></td><td>The api's dependencies (express, pg) and scripts.</td></tr><tr><td><code class="cp" title="Click to copy">backend/src/server.ts</code></td><td>The Express app and its routes. Entry point.</td></tr><tr><td><code class="cp" title="Click to copy">backend/src/db.ts</code></td><td>Creates the shared Postgres connection pool.</td></tr></tbody></table>
+<hr>
+<h2>6. When something goes wrong</h2>
+<table><thead><tr><th>Symptom</th><th>Likely cause → fix</th></tr></thead><tbody><tr><td><code class="cp" title="Click to copy">docker</code> is not recognized</td><td>Docker Desktop isn't running, or the terminal was opened before install → start Docker Desktop, open a new terminal.</td></tr><tr><td>api logs "connection refused" / can't find host</td><td>Wrong host name in <code class="cp" title="Click to copy">DATABASE_URL</code> (must match the service name, <code class="cp" title="Click to copy">db</code>), or db not healthy yet → check <code class="cp" title="Click to copy">docker compose ps</code>.</td></tr><tr><td>Code edit doesn't show up</td><td>Didn't restart → <code class="cp" title="Click to copy">docker compose restart api</code>.</td></tr><tr><td>New npm package "not found" in the container</td><td>Image not rebuilt → <code class="cp" title="Click to copy">docker compose up -d --build</code>.</td></tr><tr><td><code class="cp" title="Click to copy">/api/health</code> returns 503</td><td>api is running but can't reach the DB → <code class="cp" title="Click to copy">docker compose logs api</code> for the real error.</td></tr></tbody></table>
+<hr>
+<h2>7. Safety rules</h2>
+<ul><li>Never run <code class="cp" title="Click to copy">down -v</code> without deciding to throw away the database.</li><li>Never commit <code class="cp" title="Click to copy">.env</code>. Only <code class="cp" title="Click to copy">.env.example</code>.</li><li>Before pasting a command, say what each part does and what you expect to see.</li></ul>
+<hr>
+<h2>8. Name meanings</h2>
+<table><thead><tr><th>Name</th><th>Stands for</th></tr></thead><tbody><tr><td>SQL</td><td>Structured Query Language</td></tr><tr><td>PostgreSQL</td><td>"Post-Ingres" + SQL. Successor to Berkeley's Ingres database. Say "POST-gress".</td></tr><tr><td>YAML (<code class="cp" title="Click to copy">.yml</code> / <code class="cp" title="Click to copy">.yaml</code>)</td><td>"YAML Ain't Markup Language" (originally "Yet Another Markup Language")</td></tr><tr><td>JSON</td><td>JavaScript Object Notation</td></tr><tr><td>API</td><td>Application Programming Interface</td></tr><tr><td>HTTP</td><td>HyperText Transfer Protocol</td></tr><tr><td>WSL</td><td>Windows Subsystem for Linux</td></tr><tr><td>npm</td><td>Node Package Manager (officially "not an acronym", but everyone reads it that way)</td></tr><tr><td>psql</td><td>PostgreSQL's command-line client</td></tr></tbody></table>
+
+<script>
+  const copy = (text, el) => navigator.clipboard.writeText(text).then(() => {
+    el.classList.add('copied'); const old = el.textContent;
+    if (el.tagName === 'BUTTON') el.textContent = 'Copied';
+    setTimeout(() => { el.classList.remove('copied'); if (el.tagName === 'BUTTON') el.textContent = old; }, 900);
+  });
+  document.querySelectorAll('code.cp').forEach(c => c.addEventListener('click', () => copy(c.textContent, c)));
+  document.querySelectorAll('.btn').forEach(b => b.addEventListener('click', () => copy(b.nextElementSibling.textContent, b)));
+</script>
+</body></html>

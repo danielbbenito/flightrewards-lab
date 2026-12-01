@@ -109,6 +109,8 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 - 2026-12-01 Quiz 2: 1/4. ✅ `down -v` deletes the volume (review). ❌ what `db` is (service name = network address), ❌ why secrets go in `.env` and which file is committed, ❌ Up vs healthy (healthcheck). Daniel got distracted mid-quiz; tip given to answer straight after reading. Quiz 2b re-tests the three misses.
 - Daniel did the persistence experiment himself (create table → down → up → row still there → dropped table) ✅.
 - 2026-12-01 Quiz 2b: 2/4. ✅ `.env` gitignored vs template committed (called it ".env.data"; it's `.env.example`). ✅ Up vs healthy + why the healthcheck matters. ❌ service-name mismatch (`postgres-server` vs `db`). ❌ explain `docker compose exec db psql -U flights -d flights` (partial). Daniel said he feels he has no context for anything → gave a one-page big-picture map before more new material. Quiz 2c re-tests the two misses.
+- 2026-12-02 Quiz 2c: 4/4 ✅. Service name = address (rename breaks `@db:5432` in DATABASE_URL and `depends_on: db`), `exec` + service name, client/server/save-file map, `down` keeps the volume. Service names and `exec` passed. Small refinement given: `exec` runs a *command* inside an *already-running* container.
+- 2026-12-02: cheat sheet created (docs/CHEATSHEET.md, docs/cheatsheet.html with click-to-copy, Google Doc copy). From now on quizzes are split into closed-book and open-book questions.
 - Agreed: copy-pasting commands is fine. Instead, quizzes include "explain this command" items, and a small core set of commands should become recall-level.
 
 ## Install progress (cont.)

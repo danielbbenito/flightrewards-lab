@@ -1,0 +1,131 @@
+# FlightRewards Lab — Cheat Sheet
+
+Only things we've actually built or used. Grows as the project grows.
+Last updated: 2026-12-02 (Phase 1, step 2 done).
+
+---
+
+## 1. The big picture
+
+**The app:** a website for searching fictional reward flights and saving alerts. It is three programs that talk to each other.
+
+| Service | Tech | Job | Game analogy | Status |
+|---|---|---|---|---|
+| `web` | React (Vite) | The screen the user sees and clicks | Game client | not built yet |
+| `api` | Node + Express | Receives requests, applies rules, talks to the DB | Game server | ✅ |
+| `db` | PostgreSQL | Stores data permanently | Save file | ✅ |
+
+**One click, end to end:**
+
+```
+browser → web (React) → GET /api/... → api (Express) → SQL query → db (Postgres)
+browser ← web draws it ← JSON        ← api            ← rows      ←
+```
+
+**Docker** runs each program in its own box (container), so it works the same on any PC. **Compose** (`docker-compose.yml`) starts all the boxes with one command and lets them talk to each other.
+
+---
+
+## 2. Words
+
+| Word | Meaning |
+|---|---|
+| image | The packaged program (like a built game). Doesn't run by itself. |
+| container | A running copy of an image (like a running game). Many containers can come from one image. |
+| volume | Storage outside the container; survives container deletion. Our DB data lives in volume `pgdata`. |
+| service | One program listed in `docker-compose.yml` (`db`, `api`). Its name is also its network address. |
+| port | A numbered door on a machine. `3000:3000` = your PC's port 3000 leads to the container's port 3000. |
+| healthcheck | A command Docker repeats to ask "is it actually ready?" (we use `pg_isready`). |
+| Up vs healthy | Up = the process started. Healthy = the healthcheck passed, so it's ready for work. |
+| request / response | What the browser asks for / what it gets back. |
+| route | "When this URL is requested, run this function": `app.get('/api/health', ...)`. |
+| JSON | The text format answers come back in: `{"status":"ok"}`. |
+| SQL query | A question you ask the database: `SELECT now()`. |
+| connection pool | A few DB connections kept open and reused, instead of reconnecting for every request. |
+| bind mount | The container sees a live folder from your PC (`./backend/src`), so edits only need a restart. |
+| 503 | HTTP status "service unavailable". Our API returns it when the DB can't be reached. |
+
+---
+
+## 3. Addresses: who can reach what
+
+| From | To | Address |
+|---|---|---|
+| Your browser | api | `http://localhost:3000` |
+| api container | db container | `db:5432` (the service name) |
+| Inside any container | itself | `localhost` (NOT your PC, NOT other containers) |
+| Your browser | db | not possible: no `ports:` on db, on purpose |
+
+---
+
+## 4. Commands
+
+Run in a **NORMAL** PowerShell, from the project folder:
+
+```
+cd C:\Users\User\source\flightrewards-lab
+```
+
+| Command | What it does |
+|---|---|
+| `docker compose up -d` | Start all services in the background (`-d` = detached; you get your prompt back). |
+| `docker compose up -d --build` | Same, but rebuild images first. Needed after changing `package.json` or a `Dockerfile`. |
+| `docker compose ps` | List running services and whether they're healthy. |
+| `docker compose logs api` | Show what the api printed. Add `-f` to keep following new lines (Ctrl+C to stop following). |
+| `docker compose restart api` | Restart one service. Enough after editing files in `backend/src`. |
+| `docker compose exec db psql -U flights -d flights` | Open a SQL chat inside the running db container. `exec` = run a command inside an already-running container; `db` = which service; `psql` = Postgres's text client; `-U` = user; `-d` = database. Type `\q` to leave. |
+| `docker compose down` | Stop and remove the containers. **Data is kept** (volume survives). |
+| `docker compose down -v` | ⚠️ Also deletes volumes = **deletes all database data.** Never without a deliberate decision. |
+| `docker compose config` | Print the final Compose file with `.env` values filled in. Good for checking typos. |
+
+**Normal vs Admin PowerShell:** Normal for everyday work (`git`, `npm`, `docker`). Admin only for changing Windows itself (e.g. `wsl --install`). `npm install` is Normal: it only writes into the project's `node_modules` folder.
+
+---
+
+## 5. Files
+
+| File | Purpose |
+|---|---|
+| `docker-compose.yml` | Lists the services, their settings, ports, volumes, and start order. |
+| `.env` | Real secrets (DB password). **Gitignored: never committed.** |
+| `.env.example` | Committed template showing which settings exist, with fake values. |
+| `backend/Dockerfile` | Recipe for building the api image (Node 26, `npm ci`, copy code, run). |
+| `backend/package.json` | The api's dependencies (express, pg) and scripts. |
+| `backend/src/server.ts` | The Express app and its routes. Entry point. |
+| `backend/src/db.ts` | Creates the shared Postgres connection pool. |
+
+---
+
+## 6. When something goes wrong
+
+| Symptom | Likely cause → fix |
+|---|---|
+| `docker` is not recognized | Docker Desktop isn't running, or the terminal was opened before install → start Docker Desktop, open a new terminal. |
+| api logs "connection refused" / can't find host | Wrong host name in `DATABASE_URL` (must match the service name, `db`), or db not healthy yet → check `docker compose ps`. |
+| Code edit doesn't show up | Didn't restart → `docker compose restart api`. |
+| New npm package "not found" in the container | Image not rebuilt → `docker compose up -d --build`. |
+| `/api/health` returns 503 | api is running but can't reach the DB → `docker compose logs api` for the real error. |
+
+---
+
+## 7. Safety rules
+
+- Never run `down -v` without deciding to throw away the database.
+- Never commit `.env`. Only `.env.example`.
+- Before pasting a command, say what each part does and what you expect to see.
+
+---
+
+## 8. Name meanings
+
+| Name | Stands for |
+|---|---|
+| SQL | Structured Query Language |
+| PostgreSQL | "Post-Ingres" + SQL. Successor to Berkeley's Ingres database. Say "POST-gress". |
+| YAML (`.yml` / `.yaml`) | "YAML Ain't Markup Language" (originally "Yet Another Markup Language") |
+| JSON | JavaScript Object Notation |
+| API | Application Programming Interface |
+| HTTP | HyperText Transfer Protocol |
+| WSL | Windows Subsystem for Linux |
+| npm | Node Package Manager (officially "not an acronym", but everyone reads it that way) |
+| psql | PostgreSQL's command-line client |
