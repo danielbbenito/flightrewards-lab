@@ -1,7 +1,7 @@
 # FlightRewards Lab — Cheat Sheet
 
 Only things we've actually built or used. Grows as the project grows.
-Last updated: 2026-12-02 (Phase 1, step 2 done).
+Last updated: 2026-12-02 (Phase 1 done: browser → web → api → db works).
 
 ---
 
@@ -11,7 +11,7 @@ Last updated: 2026-12-02 (Phase 1, step 2 done).
 
 | Service | Tech | Job | Game analogy | Status |
 |---|---|---|---|---|
-| `web` | React (Vite) | The screen the user sees and clicks | Game client | not built yet |
+| `web` | React (Vite) | The screen the user sees and clicks | Game client | ✅ |
 | `api` | Node + Express | Receives requests, applies rules, talks to the DB | Game server | ✅ |
 | `db` | PostgreSQL | Stores data permanently | Save file | ✅ |
 
@@ -129,3 +129,18 @@ cd C:\Users\User\source\flightrewards-lab
 | WSL | Windows Subsystem for Linux |
 | npm | Node Package Manager (officially "not an acronym", but everyone reads it that way) |
 | psql | PostgreSQL's command-line client |
+
+---
+
+## 9. The frontend (React + Vite)
+
+- Open the app at `http://localhost:5173` (the web service). The api alone is still at `http://localhost:3000/api/health`.
+- The trip: browser asks web for `/api/health` → Vite's **proxy** forwards it to `api:3000` → api asks db → JSON comes back → React draws it.
+- **proxy:** Vite forwards `/api/...` requests to the api. Needed because the browser can't resolve the Docker name `api`, but Vite runs inside Docker and can.
+- **component:** a function that returns what to draw. Ours is `App` in `frontend/src/App.tsx` (like a MonoBehaviour that draws UI).
+- **state** (`useState`): data that makes React redraw the component when it changes.
+- **`useEffect(fn, [])`:** run `fn` once after the component first appears, like Unity's `Start()`.
+- Frontend edits show up by themselves (Vite reloads the page). Backend edits need `docker compose restart api`.
+- `docker compose stop db` / `docker compose start db`: pause and resume one service without removing it. Data is kept.
+- api crashes when the db goes down, log says "Unhandled 'error' event" → the pg pool needs `pool.on('error', ...)` (done in `backend/src/db.ts`).
+- Files: `frontend/src/App.tsx` (the UI), `frontend/src/main.tsx` (entry point), `frontend/vite.config.ts` (dev server + proxy), `frontend/index.html` (the one HTML page).

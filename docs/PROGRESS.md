@@ -1,6 +1,6 @@
 # Progress
 
-## Current phase: 1 — Minimal full-stack vertical slice (step 1: Postgres in Compose)
+## Current phase: 2 — Schema, migrations, seed (Phase 1 vertical slice done 2026-12-02)
 
 Phase 0 done 2026-12-01: Docker 29.10.1, Compose v5.8.1, `docker run --rm hello-world` works on Daniel's PC.
 
@@ -13,7 +13,11 @@ Phase 0 done 2026-12-01: Docker 29.10.1, Compose v5.8.1, `docker run --rm hello-
 - Verified by Claude: `npm run typecheck` clean; `docker compose up -d --build` → api started after db healthy; `GET http://localhost:3000/api/health` → `{"status":"ok","dbTime":…}`; bind mount visible inside container. Stack then stopped with `docker compose down` (volume kept).
 - Daniel's exercise ✅ (2026-12-01): added a `message` field to the health response, ran `docker compose restart api`, browser showed it. Edit + restart flow verified. (The test field is still in server.ts, uncommitted; remove before the next step.)
 - Not yet verified: the 503 path (db down).
-- Next step: React (Vite) `web` service that calls /api/health and shows the result.
+### Phase 1 step 3 — React (Vite) web service (2026-12-02) → Phase 1 done
+- Files: `frontend/` (package.json: react 19.3, vite 8.4, @vitejs/plugin-react 6.3, typescript 7.0; index.html; vite.config.ts with `/api` proxy to `API_PROXY_TARGET` and polling file watch; src/main.tsx; src/App.tsx fetches /api/health and shows loading / ok / error; Dockerfile; .dockerignore), compose `web` service (port 5173, bind-mounted src, `API_PROXY_TARGET=http://api:3000`).
+- Verified by Claude: `npm run typecheck` clean; `docker compose up -d --build` → all three services up; http://localhost:5173 shows "API and database are up" with the DB time; editing App.tsx updated the page without a restart (live reload via polling).
+- **Bug found and fixed:** `docker compose stop db` crashed the api ("Unhandled 'error' event" from the pg Pool when Postgres closed the idle connection). Fix: `pool.on('error', ...)` in `backend/src/db.ts`. Retested: db up → 200; db stopped → 503 safe message, api stays up; db started again → 200 (recovers by itself).
+- Next: Phase 2 — schema (airports, flights/availability, alerts), plain-SQL migrations, deterministic seed.
 
 ## Context for a new session
 - Brief: docs/PROJECT_BRIEF.md (updated 2026-11-30). It replaces the Next.js/NestJS/analytics plan.
@@ -111,6 +115,7 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 - 2026-12-01 Quiz 2b: 2/4. ✅ `.env` gitignored vs template committed (called it ".env.data"; it's `.env.example`). ✅ Up vs healthy + why the healthcheck matters. ❌ service-name mismatch (`postgres-server` vs `db`). ❌ explain `docker compose exec db psql -U flights -d flights` (partial). Daniel said he feels he has no context for anything → gave a one-page big-picture map before more new material. Quiz 2c re-tests the two misses.
 - 2026-12-02 Quiz 2c: 4/4 ✅. Service name = address (rename breaks `@db:5432` in DATABASE_URL and `depends_on: db`), `exec` + service name, client/server/save-file map, `down` keeps the volume. Service names and `exec` passed. Small refinement given: `exec` runs a *command* inside an *already-running* container.
 - 2026-12-02: cheat sheet created (docs/CHEATSHEET.md, docs/cheatsheet.html with click-to-copy, Google Doc copy). From now on quizzes are split into closed-book and open-book questions.
+- 2026-12-02 Quiz 3 (first closed/open split): 1.5/4. Closed: ❌ `down` vs `restart api`; ❌ why the browser reaches the api but not the db (answer: `ports:` publishes api's 3000; db has no `ports:`). Open: ✅ new npm package needs `up -d --build`; ½ logs command right, but the reason the browser doesn't see the real error is the api's deliberate safe message (don't leak internals), not "browser can't reach db". Quiz 3b re-tests these three.
 - Agreed: copy-pasting commands is fine. Instead, quizzes include "explain this command" items, and a small core set of commands should become recall-level.
 
 ## Install progress (cont.)
