@@ -101,6 +101,9 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 - 2026-12-01 Quiz 1c: volumes ✅ (both questions), why not run everything as admin ✅. Missed: thought `npm install` needs ADMIN ("installing something = system change"). It only writes into the project folder (`node_modules`), so it's NORMAL. Quiz 1d re-tests admin vs normal.
 - 2026-12-01 Quiz 1d: 4/4 ✅. Admin vs normal passed. (Small refinement given: winget starts unelevated and the installer asks for admin only for the step that changes Windows.) All Phase 0 concepts passed.
 - From Quiz 2 onward, one question per quiz revisits an older concept (spaced review).
+- 2026-12-01 Quiz 2: 1/4. ✅ `down -v` deletes the volume (review). ❌ what `db` is (service name = network address), ❌ why secrets go in `.env` and which file is committed, ❌ Up vs healthy (healthcheck). Daniel got distracted mid-quiz; tip given to answer straight after reading. Quiz 2b re-tests the three misses.
+- Daniel did the persistence experiment himself (create table → down → up → row still there → dropped table) ✅.
+- Agreed: copy-pasting commands is fine. Instead, quizzes include "explain this command" items, and a small core set of commands should become recall-level.
 
 ## Install progress (cont.)
 - 2026-12-01: WSL 3.0.5 verified after restart. Docker Desktop 4.101.0 installed via winget. Next: first launch, then the verify commands.
