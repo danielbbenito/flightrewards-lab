@@ -90,6 +90,10 @@ If the assessment date lands earlier, cut from the bottom: keep Tier A, one debu
 ## Retention test results
 - 2026-11-30 Quiz 1 (image vs container, `--rm`, admin rights, localhost inside a container): not passed. Daniel couldn't recall the answers; I re-explained with a different analogy (built game vs running game) and set Quiz 1b on the same concepts.
 - 2026-11-30 Quiz 1b: 2/4. Correct: one image vs many containers; localhost inside a container (roughly). Missed: volumes keep DB data after the container is deleted; admin is needed for system changes. Quiz 1c re-tests those two.
+- 2026-12-01 Quiz 1c: volumes ✅ (both questions), why not run everything as admin ✅. Missed: thought `npm install` needs ADMIN ("installing something = system change"). It only writes into the project folder (`node_modules`), so it's NORMAL. Quiz 1d re-tests admin vs normal.
+
+## Install progress (cont.)
+- 2026-12-01: WSL 3.0.5 verified after restart. Docker Desktop 4.101.0 installed via winget. Next: first launch, then the verify commands.
 
 ## Install progress
 - 2026-11-30: `wsl --install --no-distribution` succeeded (WSL 3.0.5 + VirtualMachinePlatform); restart pending. Docker Desktop not installed yet.
