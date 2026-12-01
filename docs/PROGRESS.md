@@ -8,7 +8,11 @@ Phase 0 done 2026-12-01: Docker 29.10.1, Compose v5.8.1, `docker run --rm hello-
 - Files: `docker-compose.yml` (service `db`, image `postgres:18`, named volume `pgdata`, `pg_isready` healthcheck, no published ports), `.env.example` (committed), `.env` (local, gitignored, random dev password).
 - Verified by Claude: `docker compose config` OK; `docker compose up -d db` → status `healthy`; `psql` query returned PostgreSQL 18.7; `docker compose down` removed the container and kept volume `flightrewards-lab_pgdata`.
 - Daniel's task: run it himself, plus the persistence experiment (create table → down → up → data still there).
-- Next step: Express API container that connects to `db:5432`.
+### Phase 1 step 2 — Express API in Compose (2026-12-01)
+- Files: `backend/package.json` (express 5.3, pg 8.23; dev: typescript 7.0, @types/*), `backend/src/server.ts` (GET /api/health → `SELECT now()`; 503 with safe message on DB failure), `backend/src/db.ts` (pg Pool from DATABASE_URL), `backend/Dockerfile` (node:26-alpine, `npm ci`, runs `node src/server.ts` with no build step), `backend/tsconfig.json` (type-check only), compose `api` service (port 3000, bind-mounted `src`, waits for db healthy).
+- Verified by Claude: `npm run typecheck` clean; `docker compose up -d --build` → api started after db healthy; `GET http://localhost:3000/api/health` → `{"status":"ok","dbTime":…}`; bind mount visible inside container. Stack then stopped with `docker compose down` (volume kept).
+- Not yet verified: the 503 path (db down), code edit + `restart` flow (that's Daniel's exercise).
+- Next step: React (Vite) `web` service that calls /api/health and shows the result.
 
 ## Context for a new session
 - Brief: docs/PROJECT_BRIEF.md (updated 2026-11-30). It replaces the Next.js/NestJS/analytics plan.
