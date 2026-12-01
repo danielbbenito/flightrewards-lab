@@ -1,0 +1,33 @@
+# Docker Compose: describes every container in this project and how they connect.
+# Run all commands from the project root (the folder this file is in).
+#
+# Phase 1, step 1: only the database. The api and web services come next.
+
+services:
+  # Service name "db" is also its address on the Compose network: other containers reach it at db:5432.
+  db:
+    image: postgres:18 # official Postgres image from Docker Hub, major version 18
+
+    # Values come from the .env file next to this one (gitignored). See .env.example.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+
+    # Named volume "pgdata" holds the database files, so data survives container deletion.
+    # (Postgres 18 images expect the mount at /var/lib/postgresql, not .../data.)
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+    # "Running" isn't "ready": this asks Postgres itself whether it accepts connections.
+    # $$ tells Compose "don't substitute this; pass a literal $ to the container".
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+    # No "ports:" yet: nothing outside Docker needs to reach the database directly.
+
+volumes:
+  pgdata:
