@@ -1,6 +1,6 @@
 # Architecture — Reward Flight Search & Alert Manager
 
-> Status: **planned (Phase 0)**. No application code exists yet. Every file named below is a plan, and this doc gets corrected to match the real code as each phase lands.
+> Status (2026-12-04): Phases 1–2 built (Docker stack, health route, schema, migrations, seed). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
 
 ## Level 0 — one sentence
 
@@ -61,25 +61,25 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - 2.3.3 Errors flow to one error middleware: validation → 400, not found → 404, unique violation (`23505`) → 409, anything else → 500 with a generic message (details only in server logs).
 
 **3.1 Schema**
-- 3.1.1 Tables: `airports`, `airlines`, `flights`, `flight_availability`, `alerts` (`users` arrives with the demo user, gets passwords in Phase 8). Whether flights and availability stay split is decided in Phase 2.
+- 3.1.1 Built: `airports`, `airlines`, `flights` (the schedule), `flight_availability` (seats + points per flight per cabin; split because one flight has several cabins and availability changes often). *Planned:* `users` + `alerts` in Phase 6 (passwords in Phase 8).
 - 3.1.2 Constraints: primary keys, foreign keys with deliberate `ON DELETE` behaviour, `UNIQUE` (IATA code; airline + flight number + departure), `CHECK` (seats ≥ 0, points > 0, origin <> destination).
 - 3.1.3 Migrations are numbered `.sql` files applied in order and recorded in a `schema_migrations` table, so each runs once.
 
 **3.2 Seed data**
 - 3.2.1 Reference data (airports, airlines) is fixed; flights are generated from a fixed random seed so every run produces the same rows.
-- 3.2.2 Dates are offsets from "today" at seed time, so a search always has future flights. (Deterministic *shape*, relative *dates*.)
-- 3.2.3 Re-seeding is explicit and never deletes the Docker volume.
+- 3.2.2 Dates are fixed (2027-01-01 + 60 days, random seed 42), so every run and every PC gets identical rows (proven with an md5 checksum).
+- 3.2.3 On api start the seed runs with `--if-empty` (skips if data exists). Full re-seed is explicit (`docker compose exec api npm run seed`), runs in one transaction, and never deletes the Docker volume.
 
 **3.3 Querying**
 - 3.3.1 Search = `SELECT … FROM flights JOIN airports … JOIN airlines … WHERE … ORDER BY … LIMIT … OFFSET …`, plus a `COUNT(*)` for total pages.
-- 3.3.2 An index on (origin, destination, departure) is added only after `EXPLAIN ANALYZE` shows it's needed, with before/after numbers recorded.
+- 3.3.2 Index `flights_route_departure_idx` on (origin, destination, departs_at) exists; `EXPLAIN` shows an Index Scan. Before/after timings with `EXPLAIN ANALYZE` come in Phase 5.
 - 3.3.3 Multi-step writes (e.g. update availability + insert notification in Phase 11) run in one transaction.
 
 ## Docker — how the pieces are coordinated
 
 | Compose service | Image | Inside the network | From your Windows PC |
 |---|---|---|---|
-| `db` | official `postgres` image | `db:5432` | `localhost:5432` (for inspection only) |
+| `db` | official `postgres:18` image | `db:5432` | not published, on purpose; use `docker compose exec db psql -U flights -d flights` |
 | `api` | built from `backend/Dockerfile` | `api:3000` | `localhost:3000` |
 | `web` | built from `frontend/Dockerfile` (Vite dev server) | `web:5173` | `localhost:5173` ← open this in the browser |
 
@@ -90,7 +90,7 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - In development, source folders are bind-mounted, so code edits don't need a rebuild. Changing `package.json` or a Dockerfile does.
 - Settings come from `.env` (gitignored). `.env.example` (committed) lists the names with safe placeholder values.
 
-## Planned repository structure
+## Repository structure (built so far + planned)
 
 ```
 flightrewards-lab/
@@ -123,9 +123,9 @@ flightrewards-lab/
 
 Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A separate repository layer only earns its place if services get large or SQL needs to be shared, and that call gets made with evidence, not up front.
 
-## Open decisions
+## Decisions
 
-- **TypeScript vs JavaScript:** recommendation in PROGRESS.md; decided before Phase 1.
-- **Flights vs availability split:** Phase 2.
-- **Test runner:** proposed Vitest (+ Supertest for HTTP); decided in Phase 1.
-- **Image versions** (node, postgres): pinned to current LTS/stable tags at Phase 1 after checking they exist.
+- **TypeScript**, run directly by Node 26; `tsc --noEmit` only type-checks.
+- **Images:** `node:26-alpine`, `postgres:18`.
+- **Flights vs availability:** split (see 3.1.1).
+- **Test runner (proposed for Phase 3):** Node's built-in `node --test`, no extra dependency. Revisit only if it gets in the way.

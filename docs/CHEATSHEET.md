@@ -1,7 +1,7 @@
 # FlightRewards Lab — Cheat Sheet
 
 Only things we've actually built or used. Grows as the project grows.
-Last updated: 2026-12-04 (Phase 2 done: flight tables, migrations, seed).
+Last updated: 2026-12-04 (Phase 2 done; workflow section added).
 
 ---
 
@@ -92,7 +92,9 @@ cd C:\Users\User\source\flightrewards-lab
 | `backend/Dockerfile` | Recipe for building the api image (Node 26, `npm ci`, copy code, run). |
 | `backend/package.json` | The api's dependencies (express, pg) and scripts. |
 | `backend/src/server.ts` | The Express app and its routes. Entry point. |
-| `backend/src/db.ts` | Creates the shared Postgres connection pool. |
+| `backend/src/db/pool.ts` | Creates the shared Postgres connection pool. |
+| `backend/src/db/migrate.ts`, `seed.ts` | Apply new migrations; fill the flight tables with fixed fictional data. |
+| `scripts/verify.ps1` | One command that checks everything (see section 11). |
 
 ---
 
@@ -142,7 +144,7 @@ cd C:\Users\User\source\flightrewards-lab
 - **`useEffect(fn, [])`:** run `fn` once after the component first appears, like Unity's `Start()`.
 - Frontend edits show up by themselves (Vite reloads the page). Backend edits need `docker compose restart api`.
 - `docker compose stop db` / `docker compose start db`: pause and resume one service without removing it. Data is kept.
-- api crashes when the db goes down, log says "Unhandled 'error' event" → the pg pool needs `pool.on('error', ...)` (done in `backend/src/db.ts`).
+- api crashes when the db goes down, log says "Unhandled 'error' event" → the pg pool needs `pool.on('error', ...)` (done in `backend/src/db/pool.ts`).
 - Files: `frontend/src/App.tsx` (the UI), `frontend/src/main.tsx` (entry point), `frontend/vite.config.ts` (dev server + proxy), `frontend/index.html` (the one HTML page).
 
 ---
@@ -161,3 +163,16 @@ cd C:\Users\User\source\flightrewards-lab
 - `docker compose exec api npm run seed`: wipe and refill the flight tables (same data again).
 - `docker compose exec db psql -U flights -d flights -c "SELECT count(*) FROM flights;"`: run one SQL query without opening the chat.
 - Useful in psql: `\dt` lists tables, `\d flights` shows a table's columns and constraints, `\q` quits.
+
+---
+
+## 11. Workflow (how we work with Claude)
+
+- **Check everything:** `.\scripts\verify.ps1` (project root, NORMAL PowerShell). Must end with "All checks passed." before anything counts as done. If Windows blocks the script: `powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1`.
+- **One phase = one session.** Start a new Claude session (folder: `flightrewards-lab`) for each phase and say "next phase" (it runs the `/phase` skill). A long session gets slower, more forgetful and burns usage.
+- **Plan first** for big work; small fixes don't need a plan.
+- **Tests first:** write the test, see it fail, then write the code. Otherwise the AI writes tests that just agree with its own code.
+- `/context`: shows how full the session's memory (context window) is. Check it before a big task.
+- `/compact keep: <what matters>`: shrink the conversation yourself, telling it what to keep. If Claude compacts on its own, start a new session instead.
+- `/btw <question>`: side question that doesn't interrupt the task. It only uses what's already in the conversation (can't read files). Good for "what does this word mean?"
+- `/code-review` (bugs) and `/simplify` (bloat): built-in reviews of the current changes, before committing a big phase.
