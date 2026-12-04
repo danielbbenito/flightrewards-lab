@@ -13,5 +13,7 @@ RUN npm ci
 
 # Then copy our source code.
 COPY src ./src
+COPY migrations ./migrations
 
-CMD ["node", "src/server.ts"]
+# On start: apply any new migrations, seed only if the database is empty, then run the API.
+CMD ["npm", "run", "start:docker"]

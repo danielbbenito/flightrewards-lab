@@ -1,6 +1,6 @@
 // Entry point of the API: Node runs this file first (see "start" in package.json).
 import express from 'express'; // third-party HTTP framework
-import { pool } from './db.ts'; // our own code
+import { pool } from './db/pool.ts'; // our own code
 
 const app = express();
 

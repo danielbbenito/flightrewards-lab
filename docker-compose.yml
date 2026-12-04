@@ -43,6 +43,7 @@ services:
     # "docker compose restart api", not a rebuild. (package.json changes DO need --build.)
     volumes:
       - ./backend/src:/app/src
+      - ./backend/migrations:/app/migrations
     # Don't start the API until the database reports healthy.
     depends_on:
       db:
