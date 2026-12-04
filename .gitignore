@@ -1,5 +1,4 @@
 node_modules/
-.next/
 dist/
 coverage/
 .env
@@ -7,4 +6,3 @@ coverage/
 !.env.example
 *.log
 .DS_Store
-.vercel
