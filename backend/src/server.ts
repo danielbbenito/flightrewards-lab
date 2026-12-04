@@ -1,6 +1,7 @@
 // Entry point of the API: Node runs this file first (see "start" in package.json).
 import express from 'express'; // third-party HTTP framework
 import { pool } from './db/pool.ts'; // our own code
+import { parseSearchQuery, buildSearchSql } from './flights/search.ts'; // our own code
 
 const app = express();
 
@@ -15,6 +16,25 @@ app.get('/api/health', async (_req, res) => {
     // Full error goes to the server log only; the client gets a safe, short message.
     console.error('Health check failed:', err);
     res.status(503).json({ status: 'error', message: 'Database unavailable' });
+  }
+});
+
+// Route: flight search, e.g. /api/flights?origin=MNL&destination=SIN&date=2027-01-05
+app.get('/api/flights', async (req, res) => {
+  // 1. Validate at the boundary. Bad input is the caller's mistake -> 400 with per-field errors.
+  const parsed = parseSearchQuery(req.query as Record<string, unknown>);
+  if (!parsed.ok) {
+    res.status(400).json({ errors: parsed.errors });
+    return;
+  }
+  // 2. Query with placeholders. A failure here is OUR problem -> 500, details only in the log.
+  try {
+    const { text, values } = buildSearchSql(parsed.params);
+    const result = await pool.query(text, values);
+    res.json({ results: result.rows });
+  } catch (err) {
+    console.error('Flight search failed:', err);
+    res.status(500).json({ message: 'Search failed, please try again' });
   }
 });
 
