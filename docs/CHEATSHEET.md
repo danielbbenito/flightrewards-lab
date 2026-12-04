@@ -1,7 +1,7 @@
 # FlightRewards Lab — Cheat Sheet
 
 Only things we've actually built or used. Grows as the project grows.
-Last updated: 2026-12-02 (Phase 1 done: browser → web → api → db works).
+Last updated: 2026-12-04 (Phase 2 done: flight tables, migrations, seed).
 
 ---
 
@@ -144,3 +144,20 @@ cd C:\Users\User\source\flightrewards-lab
 - `docker compose stop db` / `docker compose start db`: pause and resume one service without removing it. Data is kept.
 - api crashes when the db goes down, log says "Unhandled 'error' event" → the pg pool needs `pool.on('error', ...)` (done in `backend/src/db.ts`).
 - Files: `frontend/src/App.tsx` (the UI), `frontend/src/main.tsx` (entry point), `frontend/vite.config.ts` (dev server + proxy), `frontend/index.html` (the one HTML page).
+
+---
+
+## 10. The database (Phase 2)
+
+- Tables: `airports`, `airlines`, `flights` (the schedule), `flight_availability` (reward seats and points per flight per cabin). Users and alerts come in Phase 6.
+- Why flights and availability are separate: one flight has several cabins, and seats/points change often while the schedule doesn't.
+- **primary key:** the column that uniquely identifies a row (`id`). **foreign key:** a column that must point at an existing row in another table (`flights.airline_id` → `airlines.id`).
+- **constraints:** rules the database enforces itself: `NOT NULL`, `UNIQUE`, `CHECK` (e.g. seats >= 0). Bad data is rejected even if the API has a bug.
+- **index:** a sorted lookup so the search doesn't read every row. Check with `EXPLAIN <query>`: "Index Scan" = used.
+- **migration:** a numbered SQL file in `backend/migrations/` that changes the schema once. Recorded in `schema_migrations`. Never edit one that already ran; add a new file.
+- **transaction:** `BEGIN` ... `COMMIT`: all of it happens or none of it (`ROLLBACK` on error).
+- **seed:** fills the tables with fictional data. **Deterministic** (fixed random seed and dates), so every run and every PC gets the same flights.
+- On every api start: migrate → seed only if empty → start the API (`start:docker` in `backend/package.json`).
+- `docker compose exec api npm run seed`: wipe and refill the flight tables (same data again).
+- `docker compose exec db psql -U flights -d flights -c "SELECT count(*) FROM flights;"`: run one SQL query without opening the chat.
+- Useful in psql: `\dt` lists tables, `\d flights` shows a table's columns and constraints, `\q` quits.

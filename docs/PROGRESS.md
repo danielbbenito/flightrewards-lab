@@ -1,6 +1,8 @@
 # Progress
 
-## Current phase: 2 — Schema, migrations, seed (Phase 1 vertical slice done 2026-12-02)
+## Current phase: 3 — Flight search API (Phase 2 done 2026-12-04)
+
+Quizzes paused 2026-12-04 at Daniel's request (behind schedule): replies now end with 1–2 project questions only. See CLAUDE.md.
 
 Phase 0 done 2026-12-01: Docker 29.10.1, Compose v5.8.1, `docker run --rm hello-world` works on Daniel's PC.
 
@@ -17,7 +19,11 @@ Phase 0 done 2026-12-01: Docker 29.10.1, Compose v5.8.1, `docker run --rm hello-
 - Files: `frontend/` (package.json: react 19.3, vite 8.4, @vitejs/plugin-react 6.3, typescript 7.0; index.html; vite.config.ts with `/api` proxy to `API_PROXY_TARGET` and polling file watch; src/main.tsx; src/App.tsx fetches /api/health and shows loading / ok / error; Dockerfile; .dockerignore), compose `web` service (port 5173, bind-mounted src, `API_PROXY_TARGET=http://api:3000`).
 - Verified by Claude: `npm run typecheck` clean; `docker compose up -d --build` → all three services up; http://localhost:5173 shows "API and database are up" with the DB time; editing App.tsx updated the page without a restart (live reload via polling).
 - **Bug found and fixed:** `docker compose stop db` crashed the api ("Unhandled 'error' event" from the pg Pool when Postgres closed the idle connection). Fix: `pool.on('error', ...)` in `backend/src/db.ts`. Retested: db up → 200; db stopped → 503 safe message, api stays up; db started again → 200 (recovers by itself).
-- Next: Phase 2 — schema (airports, flights/availability, alerts), plain-SQL migrations, deterministic seed.
+### Phase 2 — Schema, migrations, seed (2026-12-04)
+- Decision: flights (schedule) and flight_availability (seats + points per cabin) are separate tables, because one flight has several cabins and availability changes often without the schedule changing. Cabin lives on availability, not on flights (differs from the brief's provisional model). Users/alerts/saved flights deferred to the Phase 6 migration, when they're built. Times stored as UTC `timestamptz`.
+- Files: `backend/migrations/001_create_flight_tables.sql` (PKs, FKs, NOT NULL, UNIQUE, CHECKs, route+departure index), `backend/src/db/migrate.ts` (schema_migrations table, one transaction per file), `backend/src/db/seed.ts` (mulberry32 seed 42, fixed dates 2027-01-01 + 60 days, 10 real airports, 3 fictional airlines, 12 routes both ways, 2 departures/day; multi-row parameterized inserts; one transaction; `--if-empty` mode), `db.ts` moved to `src/db/pool.ts`, package scripts `migrate`/`seed`/`start:docker`, Dockerfile copies migrations and runs `start:docker`, compose bind-mounts `backend/migrations`.
+- Verified by Claude: typecheck clean; first start applied 001 and seeded 10 airports, 3 airlines, 2,880 flights, 10,320 availability rows; restart → "Migrations up to date" + "Seed skipped"; full re-seed gave the identical md5 checksum (deterministic); 5 bad inserts rejected (duplicate cabin, unknown cabin, negative seats, origin = destination, unknown airline FK); sample MNL→SIN search ran with joins; `EXPLAIN` shows Index Scan on `flights_route_departure_idx`.
+- Next: Phase 3 — `GET /api/flights` with validation, filters, sorting.
 
 ## Context for a new session
 - Brief: docs/PROJECT_BRIEF.md (updated 2026-11-30). It replaces the Next.js/NestJS/analytics plan.
