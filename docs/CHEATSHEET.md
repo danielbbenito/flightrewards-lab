@@ -44,6 +44,11 @@ browser ← web draws it ← JSON        ← api            ← rows      ←
 | connection pool | A few DB connections kept open and reused, instead of reconnecting for every request. |
 | bind mount | The container sees a live folder from your PC (`./backend/src`), so edits only need a restart. |
 | 503 | HTTP status "service unavailable". Our API returns it when the DB can't be reached. |
+| query string | The part of a URL after `?`: `?origin=MNL&date=2027-01-05`. Express hands it over as `req.query`, always text. |
+| 400 vs 500 | 400 = "your request is wrong" (caller's fault, tell them which field). 500 = "we broke" (our fault, say little, log details). |
+| placeholder | `$1`, `$2` in SQL. The values are sent separately, so user text can never become SQL code. |
+| allow-list | A fixed list of accepted choices (our sort options). Anything not on it is rejected. |
+| test | Code that runs our code with known input and checks the output. `npm test` runs them all. |
 
 ---
 
@@ -94,6 +99,8 @@ cd C:\Users\User\source\flightrewards-lab
 | `backend/src/server.ts` | The Express app and its routes. Entry point. |
 | `backend/src/db/pool.ts` | Creates the shared Postgres connection pool. |
 | `backend/src/db/migrate.ts`, `seed.ts` | Apply new migrations; fill the flight tables with fixed fictional data. |
+| `backend/src/flights/search.ts` | Flight search: checks the query string, builds the SQL (section 12). |
+| `backend/src/flights/search.test.ts` | Tests for `search.ts`. |
 | `scripts/verify.ps1` | One command that checks everything (see section 11). |
 
 ---
@@ -176,3 +183,21 @@ cd C:\Users\User\source\flightrewards-lab
 - `/compact keep: <what matters>`: shrink the conversation yourself, telling it what to keep. If Claude compacts on its own, start a new session instead.
 - `/btw <question>`: side question that doesn't interrupt the task. It only uses what's already in the conversation (can't read files). Good for "what does this word mean?"
 - `/code-review` (bugs) and `/simplify` (bloat): built-in reviews of the current changes, before committing a big phase.
+
+---
+
+## 12. Flight search API (Phase 3)
+
+`GET /api/flights?origin=MNL&destination=SIN&date=2027-01-05` plus optional `passengers` (1–9, default 1), `cabin`, `maxPoints`, `sort` (`departs_asc` default, `points_asc`, `points_desc`). Max 50 results.
+
+**Trace one request yourself (where to look):**
+1. `backend/src/server.ts`, the `app.get('/api/flights', ...)` route: the entry point.
+2. → `parseSearchQuery` in `backend/src/flights/search.ts`: any problem → **400** `{ errors: { field: "message" } }`.
+3. → `buildSearchSql` in the same file: builds `WHERE ... $1 ...` and a `values` array.
+4. → `pool.query(text, values)` sends both to Postgres separately.
+5. → `res.json({ results: rows })`. If the DB fails → **500** `{ message }`; details only in `docker compose logs api`.
+
+**Try it** (NORMAL PowerShell, anywhere): `Invoke-RestMethod "http://localhost:3000/api/flights?origin=MNL&destination=SIN&date=2027-01-05"`.
+Bad input shows the 400 body: `try { Invoke-RestMethod "http://localhost:3000/api/flights" } catch { $_.ErrorDetails.Message }`.
+
+**Run the tests** (NORMAL PowerShell, project root): `npm --prefix backend test`. No database needed, because both functions are pure: input in, output out.

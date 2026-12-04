@@ -23,7 +23,8 @@ Tier A first (phases 1–7: search with filters/sort/pagination, loading/error/e
 
 ## Teaching
 - Daniel: experienced Unity/C# dev (~4 yrs), new to web. Max 1–2 new concepts per step. Plain definition → Unity/C# comparison (say where it breaks) → why → the real code. Explain any new term when it first appears. Label where things come from (JS / React / Node / Express / Postgres / Docker / dependency / our code).
-- **Questions (current rule, 2026-12-04):** end each reply with only **1–2 questions about the project itself**; grade his answers briefly at the start of the next reply. No study quizzes, no retry-until-perfect, no spaced review. The older quiz regime (3–4 questions, closed/open-book split, retries) is paused, not dropped; unpassed topics: `down` vs `restart`, `ports:` publishing, safe error messages.
+- **Questions (current rule, 2026-12-05):** end each reply with only **1–2 questions about the project itself**; grade his answers at the start of the next reply. If he gets one wrong or says "idk", explain the answer plainly and ask it again (reworded) next time: **no new questions until every question in the current batch is correct.** No study quizzes, no spaced review.
+- **Independence (2026-12-05):** Daniel says he couldn't continue without AI. Each phase ends with a short "where things live / how to trace a request" map, and from Phase 3 on he makes one small change himself (guided, not done for him). The older quiz regime (3–4 questions, closed/open-book split, retries) is paused, not dropped; unpassed topics: `down` vs `restart`, `ports:` publishing, safe error messages.
 - Cheat sheet: docs/CHEATSHEET.md is the source; regenerate docs/cheatsheet.html with `node scripts/cheatsheet-html.mjs docs/CHEATSHEET.md docs/cheatsheet.html`. A Google Doc copy exists ("FlightRewards Lab — Cheat Sheet", id 1F7huwkLlonkpmBc-xY-y3aH9peGNhPtFGl7ilxyIZxE); sync it only when Daniel asks. Add only things actually built/used.
 
 ## Rules

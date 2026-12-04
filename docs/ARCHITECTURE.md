@@ -1,6 +1,6 @@
 # Architecture — Reward Flight Search & Alert Manager
 
-> Status (2026-12-04): Phases 1–2 built (Docker stack, health route, schema, migrations, seed). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
+> Status (2026-12-05): Phases 1–3 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights`). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
 
 ## Level 0 — one sentence
 
@@ -51,14 +51,15 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - 2.1.3 Handlers read `req.params`, `req.query` (always strings), `req.body`, call a service and reply with `res.status(…).json(…)`.
 
 **2.2 Validation and rules**
-- 2.2.1 Query strings are converted and checked (dates, integers, allowed cabin values, page-size cap) → 400 with per-field errors.
+- 2.2.1 Built for search: `parseSearchQuery` (`backend/src/flights/search.ts`) converts and checks the query string (3-letter codes, real dates, integer ranges, allowed cabin/sort values, repeated params rejected) → 400 `{ errors: { field: message } }`. Page-size cap arrives with pagination in Phase 5.
 - 2.2.2 Business rules live in services: origin ≠ destination, date range in order, points > 0. Duplicate-alert prevention comes later.
 - 2.2.3 **Demo user (teaching shortcut, not security):** a fixed user id stands in for "the logged-in user" until Phase 8 replaces it with real auth and ownership checks in the SQL `WHERE`.
 
 **2.3 Database access**
 - 2.3.1 One shared `pg.Pool`, configured from the `DATABASE_URL` environment variable.
 - 2.3.2 Values go in as `$1, $2…` placeholders. Column names for `ORDER BY` can't be placeholders, so they come from a fixed allow-list.
-- 2.3.3 Errors flow to one error middleware: validation → 400, not found → 404, unique violation (`23505`) → 409, anything else → 500 with a generic message (details only in server logs).
+- 2.3.2a Built: `buildSearchSql` adds each filter with the next `$n`; the date filter is `[day 00:00 UTC, +1 day)` on the raw `departs_at` column so the route index stays usable; sort comes from the `SORTS` map; `LIMIT 50` until Phase 5.
+- 2.3.3 Now: each route catches its own DB errors (search → 500 `{ message }`, health → 503). *Planned:* one error middleware: validation → 400, not found → 404, unique violation (`23505`) → 409, anything else → 500 with a generic message (details only in server logs).
 
 **3.1 Schema**
 - 3.1.1 Built: `airports`, `airlines`, `flights` (the schedule), `flight_availability` (seats + points per flight per cabin; split because one flight has several cabins and availability changes often). *Planned:* `users` + `alerts` in Phase 6 (passwords in Phase 8).
@@ -71,7 +72,7 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - 3.2.3 On api start the seed runs with `--if-empty` (skips if data exists). Full re-seed is explicit (`docker compose exec api npm run seed`), runs in one transaction, and never deletes the Docker volume.
 
 **3.3 Querying**
-- 3.3.1 Search = `SELECT … FROM flights JOIN airports … JOIN airlines … WHERE … ORDER BY … LIMIT … OFFSET …`, plus a `COUNT(*)` for total pages.
+- 3.3.1 Search = `SELECT … FROM flights JOIN airports (×2) JOIN airlines JOIN flight_availability WHERE … ORDER BY … LIMIT 50` (built). One result row = one cabin on one flight. *Planned (Phase 5):* `OFFSET` + a `COUNT(*)` for total pages.
 - 3.3.2 Index `flights_route_departure_idx` on (origin, destination, departs_at) exists; `EXPLAIN` shows an Index Scan. Before/after timings with `EXPLAIN ANALYZE` come in Phase 5.
 - 3.3.3 Multi-step writes (e.g. update availability + insert notification in Phase 11) run in one transaction.
 
@@ -103,7 +104,8 @@ flightrewards-lab/
 │   ├── package.json
 │   ├── migrations/           # 001_init.sql, 002_…sql
 │   ├── src/
-│   │   ├── server.ts         # entry: starts listening
+│   │   ├── server.ts         # entry: routes (health, flights) + starts listening   [built]
+│   │   ├── flights/search.ts # search validation + SQL builder; search.test.ts next to it   [built]
 │   │   ├── app.ts            # builds the Express app (importable by tests without listening)
 │   │   ├── db/pool.ts        # the shared pg Pool
 │   │   ├── db/migrate.ts     # applies migrations in order
@@ -128,4 +130,5 @@ Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A
 - **TypeScript**, run directly by Node 26; `tsc --noEmit` only type-checks.
 - **Images:** `node:26-alpine`, `postgres:18`.
 - **Flights vs availability:** split (see 3.1.1).
-- **Test runner (proposed for Phase 3):** Node's built-in `node --test`, no extra dependency. Revisit only if it gets in the way.
+- **Test runner:** Node's built-in `node --test` (`npm test` in backend/), no extra dependency. It finds `*.test.ts` files itself. Tests sit next to the code they test.
+- **Phase 3 kept it flat:** no `routes/`/`services/` folders yet; one route in `server.ts` and one `flights/search.ts`. Split when there's a second resource (Phase 6 alerts).
