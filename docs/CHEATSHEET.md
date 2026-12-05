@@ -190,14 +190,14 @@ cd C:\Users\User\source\flightrewards-lab
 
 ## 12. Flight search API (Phase 3)
 
-`GET /api/flights?origin=MNL&destination=SIN&date=2027-01-05` plus optional `passengers` (1–9, default 1), `cabin`, `maxPoints`, `sort` (`departs_asc` default, `arrives_asc`, `points_asc`, `points_desc`). Max 50 results.
+`GET /api/flights?origin=MNL&destination=SIN&date=2027-01-05` plus optional `passengers` (1–9, default 1), `cabin`, `maxPoints`, `sort` (`departs_asc` default, `arrives_asc`, `points_asc`, `points_desc`), `page` (default 1), `pageSize` (1–50, default 10). Answer: `{ results, page, pageSize, total }`.
 
 **Trace one request yourself (where to look):**
 1. `backend/src/server.ts`, the `app.get('/api/flights', ...)` route: the entry point.
 2. → `parseSearchQuery` in `backend/src/flights/search.ts`: any problem → **400** `{ errors: { field: "message" } }`.
-3. → `buildSearchSql` in the same file: builds `WHERE ... $1 ...` and a `values` array.
-4. → `pool.query(text, values)` sends both to Postgres separately.
-5. → `res.json({ results: rows })`. If the DB fails → **500** `{ message }`; details only in `docker compose logs api`.
+3. → `buildSearchSql` in the same file: builds `WHERE ... $1 ...` and a `values` array, plus a count query with the same WHERE.
+4. → `pool.query(countText, countValues)`, then `pool.query(text, values)`: SQL and values go to Postgres separately.
+5. → `res.json({ results, page, pageSize, total })`. If the DB fails → **500** `{ message }`; details only in `docker compose logs api`.
 
 **Try it** (NORMAL PowerShell, anywhere): `Invoke-RestMethod "http://localhost:3000/api/flights?origin=MNL&destination=SIN&date=2027-01-05"`.
 Bad input shows the 400 body: `try { Invoke-RestMethod "http://localhost:3000/api/flights" } catch { $_.ErrorDetails.Message }`.
@@ -231,4 +231,18 @@ Open `http://localhost:5173`, fill the form, click Search. Data is fictional (se
 - **`fetch` doesn't throw on 400/500.** It only throws when no answer arrives at all. Always check the status.
 - **`key` in a list:** tells React which row is which between redraws. Must be unique per row.
 - **Run the tests** (NORMAL PowerShell, project root): `npm --prefix frontend test`.
-- Not handled yet (Phase 5): clicking Search twice quickly, or an old slow answer arriving after a newer one.
+
+---
+
+## 14. Pagination and reliability (Phase 5)
+
+Try it: SIN→LHR on 2027-02-27 → "6 flights found · page 1 of 2" → Next.
+
+- **Pagination** (SQL): `LIMIT 5 OFFSET 10` = "skip 10 rows, give me the next 5". Offset = `(page - 1) × pageSize`. A second query, `SELECT COUNT(*)` with the **same WHERE**, gives the total for "page X of Y". ORDER BY must be fixed and complete (ends in `fa.id`), or rows can jump between pages.
+- **Why the database pages, not JS:** the database sends 5 rows, not all of them; it uses the index; memory and network stay small however big the table gets.
+- **Double-submit** (React): `disabled={loading}` on the Search button, so you can't send the same search twice.
+- **Stale answers** (React + our code): answers can arrive out of order. `runSearch` gives each request a number from `latestRequest` (`useRef`); when an answer arrives, it's drawn only if its number is still the newest.
+- **`useRef`** (React): a box that keeps a value between redraws but does **not** cause a redraw when changed. Like a private field on a MonoBehaviour that isn't shown in the Inspector.
+- **Pager uses the *submitted* search:** Previous/Next re-run `submitted` (saved when Search was clicked), not the half-edited form.
+- **db stopped → error in ~2 s:** `connectionTimeoutMillis: 2000` in `backend/src/db/pool.ts` (default waits forever; the DNS lookup for `db` took ~5 s to fail).
+- **Gotcha:** restarting the api while db is stopped → the startup `migrate` fails → api never starts → browser gets 502. Start db first: `docker compose start db` (NORMAL PowerShell, project root).

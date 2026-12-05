@@ -12,22 +12,26 @@ const form: SearchForm = {
 
 // ---------- toQueryString: form values -> the URL's query string ----------
 
-test('trims values and leaves out empty optional fields', () => {
+test('trims values, leaves out empty optional fields, and asks for a page of 5', () => {
   assert.equal(
-    toQueryString(form),
-    'origin=mnl&destination=SIN&date=2027-01-05&passengers=1&sort=departs_asc',
+    toQueryString(form, 1),
+    'origin=mnl&destination=SIN&date=2027-01-05&passengers=1&sort=departs_asc&page=1&pageSize=5',
   );
 });
 
+test('sends the requested page number', () => {
+  assert.match(toQueryString(form, 3), /&page=3&/);
+});
+
 test('includes cabin and maxPoints when they are filled in', () => {
-  const q = toQueryString({ ...form, cabin: 'business', maxPoints: '50000' });
+  const q = toQueryString({ ...form, cabin: 'business', maxPoints: '50000' }, 1);
   assert.match(q, /&cabin=business/);
   assert.match(q, /&maxPoints=50000/);
 });
 
 test('encodes characters that would break the URL', () => {
   // "&" inside a value must not start a new field: the API should see one bad origin, not a new field.
-  assert.match(toQueryString({ ...form, origin: 'a&b' }), /^origin=a%26b&/);
+  assert.match(toQueryString({ ...form, origin: 'a&b' }, 1), /^origin=a%26b&/);
 });
 
 // ---------- readSearchResponse: status + JSON body -> one of three outcomes ----------
@@ -38,12 +42,24 @@ const flight = {
   cabin: 'economy', seatsAvailable: 4, pointsRequired: 12000,
 };
 
-test('200 with a results array -> ok', () => {
-  assert.deepEqual(readSearchResponse(200, { results: [flight] }), { kind: 'ok', results: [flight] });
+const paging = { page: 2, pageSize: 5, total: 6 };
+
+test('200 with results and paging numbers -> ok, keeping page/pageSize/total', () => {
+  assert.deepEqual(
+    readSearchResponse(200, { results: [flight], ...paging }),
+    { kind: 'ok', results: [flight], ...paging },
+  );
 });
 
 test('200 with an empty array -> ok with no results (the "empty" state, not an error)', () => {
-  assert.deepEqual(readSearchResponse(200, { results: [] }), { kind: 'ok', results: [] });
+  assert.deepEqual(
+    readSearchResponse(200, { results: [], page: 1, pageSize: 5, total: 0 }),
+    { kind: 'ok', results: [], page: 1, pageSize: 5, total: 0 },
+  );
+});
+
+test('200 without the paging numbers -> failed (body is not the shape we expect)', () => {
+  assert.equal(readSearchResponse(200, { results: [flight] }).kind, 'failed');
 });
 
 test('400 with field errors -> invalid, keeping the per-field messages', () => {

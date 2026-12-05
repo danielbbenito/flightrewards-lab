@@ -25,13 +25,13 @@ export type SearchParams = {
   cabin: Cabin | null;   // null = any cabin
   maxPoints: number | null;
   sort: Sort;
+  page: number;          // 1 = first page
+  pageSize: number;      // rows per page, 1-50
 };
 
 type ParseResult =
   | { ok: true; params: SearchParams }
   | { ok: false; errors: Record<string, string> };
-
-const RESULT_LIMIT = 50; // until real pagination arrives in Phase 5
 
 // Express gives query values as string, string[] (repeated ?a=1&a=2) or undefined. Trust none of it.
 export function parseSearchQuery(query: Record<string, unknown>): ParseResult {
@@ -69,6 +69,8 @@ export function parseSearchQuery(query: Record<string, unknown>): ParseResult {
   };
   const passengers = int('passengers', 1, 9, 1);
   const maxPoints = int('maxPoints', 1, 10_000_000, null);
+  const page = int('page', 1, 10_000, 1);
+  const pageSize = int('pageSize', 1, 50, 10); // the cap stops one request asking for everything
 
   const cabin = read('cabin');
   if (cabin === null || (cabin !== undefined && !(CABINS as readonly string[]).includes(cabin))) {
@@ -89,6 +91,8 @@ export function parseSearchQuery(query: Record<string, unknown>): ParseResult {
       cabin: (cabin ?? null) as Cabin | null,
       maxPoints,
       sort: sort as Sort,
+      page: page as number,
+      pageSize: pageSize as number,
     },
   };
 }
@@ -100,7 +104,12 @@ function isRealDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-export function buildSearchSql(p: SearchParams): { text: string; values: unknown[] } {
+// Returns TWO queries built from the same filters:
+//   text + values:           one page of rows (ORDER BY, then LIMIT/OFFSET)
+//   countText + countValues: how many rows match in total, so the UI can say "page 2 of 3"
+export function buildSearchSql(p: SearchParams): {
+  text: string; values: unknown[]; countText: string; countValues: unknown[];
+} {
   // values[i] is sent to Postgres as $(i+1). add() pushes a value and returns its placeholder,
   // so the numbering stays correct whichever optional filters are present.
   const values: unknown[] = [];
@@ -119,6 +128,22 @@ export function buildSearchSql(p: SearchParams): { text: string; values: unknown
   if (p.cabin !== null) where.push(`fa.cabin = ${add(p.cabin)}`);
   if (p.maxPoints !== null) where.push(`fa.points_required <= ${add(p.maxPoints)}`);
 
+  const from = `
+    FROM flights f
+    JOIN airports o             ON o.id = f.origin_airport_id
+    JOIN airports d             ON d.id = f.destination_airport_id
+    JOIN airlines al            ON al.id = f.airline_id
+    JOIN flight_availability fa ON fa.flight_id = f.id
+    WHERE ${where.join('\n      AND ')}`;
+
+  // Copy the filter values now, before LIMIT/OFFSET are added: the count query needs only these.
+  const countValues = [...values];
+  const countText = `SELECT COUNT(*)::int AS "total" ${from}`; // ::int: Postgres counts as bigint, which pg returns as a string
+
+  // OFFSET = how many rows to skip. Page 1 skips 0, page 3 (of 10) skips 20.
+  const limit = add(p.pageSize);
+  const offset = add((p.page - 1) * p.pageSize);
+
   const text = `
     SELECT f.flight_number    AS "flightNumber",
            al.name            AS "airline",
@@ -129,14 +154,9 @@ export function buildSearchSql(p: SearchParams): { text: string; values: unknown
            fa.cabin           AS "cabin",
            fa.seats_available AS "seatsAvailable",
            fa.points_required AS "pointsRequired"
-    FROM flights f
-    JOIN airports o             ON o.id = f.origin_airport_id
-    JOIN airports d             ON d.id = f.destination_airport_id
-    JOIN airlines al            ON al.id = f.airline_id
-    JOIN flight_availability fa ON fa.flight_id = f.id
-    WHERE ${where.join('\n      AND ')}
+    ${from}
     ORDER BY ${SORTS[p.sort]}
-    LIMIT ${RESULT_LIMIT}`;
+    LIMIT ${limit} OFFSET ${offset}`;
 
-  return { text, values };
+  return { text, values, countText, countValues };
 }
