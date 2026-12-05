@@ -35,6 +35,7 @@ Tier A first (phases 1–7: search with filters/sort/pagination, loading/error/e
 - No secrets in committed files; `.env` is gitignored, `.env.example` is committed.
 - A demo user is a teaching shortcut, not security; say so wherever it appears.
 - Small, logical commits. Daniel uses **Sourcetree** (3.4.15) for git, not the terminal: give him Sourcetree steps for anything git-related.
+- **Daniel commits, Claude doesn't (2026-12-05).** Claude never runs `git commit`/`push`; it gives ready-to-paste commit messages (with which files go in each) and, per phase, a PR title + description. Each phase gets its own branch (`phase-N-short-name`) and a PR into `main` on GitHub (remote `origin`, private repo danielbbenito/flightrewards-lab; Daniel's professional GitHub account is danielbbenito, older commits show the old NovemberMeme identity).
 
 ## Docs (keep true to the code)
 docs/PROGRESS.md (current phase, verified results, next step), docs/ARCHITECTURE.md (how it's built), docs/CHEATSHEET.md. README.md arrives in Phase 7.
