@@ -19,6 +19,7 @@ Test-Step 'frontend typecheck' { npm --prefix frontend run typecheck --silent }
 if ((Get-Content backend\package.json -Raw) -match '"test"') {
   Test-Step 'backend tests' { npm --prefix backend test --silent }
 }
+Test-Step 'frontend tests' { npm --prefix frontend test --silent }
 
 # 3. The running stack: all services up, and the API can reach the database.
 Test-Step 'compose services (3 running)' {
