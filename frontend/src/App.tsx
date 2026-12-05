@@ -1,6 +1,6 @@
 // The whole UI for now: a flight search form and what came back.
 // Network logic lives in searchApi.ts; this file is only "what to draw, and when".
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { searchFlights, type SearchForm, type SearchOutcome } from './searchApi.ts';
 
 // Exactly one of these at a time decides the screen (like an AI state machine: one state, one behaviour).
@@ -16,18 +16,35 @@ export function App() {
   // State = data that makes React redraw this component when it changes.
   const [form, setForm] = useState<SearchForm>(START);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  // The form as it was when Search was clicked. Previous/Next page through THIS search,
+  // not whatever is typed in the form now (you may have edited it without searching again).
+  const [submitted, setSubmitted] = useState<SearchForm | null>(null);
+  // useRef: a value that survives redraws but does NOT cause one when it changes (unlike state).
+  // It numbers our requests; only the newest one may update the screen.
+  const latestRequest = useRef(0);
 
   // Controlled inputs: each input SHOWS form[name] and every keystroke writes back to form[name].
   // `{ ...form, [name]: value }` makes a NEW object (copy + one change); React notices new objects, not edits.
   const update = (name: keyof SearchForm) =>
     (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [name]: e.target.value });
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault(); // browsers reload the page on form submit by default; we fetch instead
+  async function runSearch(search: SearchForm, page: number) {
+    const requestId = ++latestRequest.current; // this request's number: 1, 2, 3...
     setStatus({ kind: 'loading' });
-    setStatus(await searchFlights(form));
-    // Phase 5 will deal with: clicking twice, or an older slow answer arriving after a newer one.
+    const outcome = await searchFlights(search, page);
+    // Answers can arrive in a different order than the requests went out. If a newer request
+    // started while we waited, this answer is stale: drop it instead of drawing old results.
+    if (requestId !== latestRequest.current) return;
+    setStatus(outcome);
   }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault(); // browsers reload the page on form submit by default; we fetch instead
+    setSubmitted(form);
+    runSearch(form, 1); // a new search always starts at page 1
+  }
+
+  const loading = status.kind === 'loading'; // buttons are disabled while loading: no double submits
 
   // The API's 400 messages, per field (empty unless the last answer was 400).
   const fieldErrors = status.kind === 'invalid' ? status.errors : {};
@@ -63,7 +80,7 @@ export function App() {
             <option value="points_desc">Most points</option>
           </select>{errorFor('sort')}
         </label>
-        <button type="submit">Search</button>
+        <button type="submit" disabled={loading}>{loading ? 'Searching…' : 'Search'}</button>
       </form>
 
       {/* Conditional rendering: only the block matching the current status is drawn. */}
@@ -72,10 +89,17 @@ export function App() {
         {status.kind === 'loading' && <p>Searching…</p>}
         {status.kind === 'invalid' && <p style={{ color: 'crimson' }}>Please fix the fields marked above.</p>}
         {status.kind === 'failed' && <p style={{ color: 'crimson' }}>❌ {status.message}</p>}
-        {status.kind === 'ok' && status.results.length === 0 && <p>No flights match this search.</p>}
-        {status.kind === 'ok' && status.results.length > 0 && (
+        {status.kind === 'ok' && status.total === 0 && <p>No flights match this search.</p>}
+        {status.kind === 'ok' && status.total > 0 && submitted && (
       <>
-      <p>{status.results.length} flights found</p>
+      <p>
+        {status.total} flights found · page {status.page} of {Math.ceil(status.total / status.pageSize)}{' '}
+        <button disabled={status.page <= 1} onClick={() => runSearch(submitted, status.page - 1)}>Previous</button>{' '}
+        <button disabled={status.page * status.pageSize >= status.total}
+          onClick={() => runSearch(submitted, status.page + 1)}>Next</button>        {' '}
+          <button disabled={status.page * status.pageSize >= status.total}
+            onClick={() => runSearch(submitted, Math.ceil(status.total / status.pageSize))}>Last</button>
+      </p>
           <table cellPadding={6} style={{ borderCollapse: 'collapse' }}>
             <thead>
               <tr><th>Flight</th><th>Airline</th><th>Departs (UTC)</th><th>Arrives (UTC)</th><th>Cabin</th><th>Seats</th><th>Points</th></tr>

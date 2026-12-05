@@ -28,35 +28,44 @@ export type Flight = {
 };
 
 export type SearchOutcome =
-  | { kind: 'ok'; results: Flight[] }                    // 200 (results may be empty)
+  | { kind: 'ok'; results: Flight[]; page: number; pageSize: number; total: number } // 200 (results may be empty)
   | { kind: 'invalid'; errors: Record<string, string> }  // 400: messages per field
   | { kind: 'failed'; message: string };                 // 500, network down, or a body we don't understand
 
 const GENERIC_FAILURE = 'Search failed, please try again';
 
-export function toQueryString(form: SearchForm): string {
+// Small on purpose: the fictional seed has at most 8 rows per route and day,
+// so with the API's default of 10 you would never see a second page.
+const PAGE_SIZE = 5;
+
+export function toQueryString(form: SearchForm, page: number): string {
   // URLSearchParams (built into browsers and Node) escapes characters like & and spaces for us.
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(form)) {
     const v = value.trim();
     if (v !== '') params.set(name, v); // empty optional fields are left out, so the API uses its default
   }
+  params.set('page', String(page));
+  params.set('pageSize', String(PAGE_SIZE));
   return params.toString();
 }
 
 export function readSearchResponse(status: number, body: unknown): SearchOutcome {
   // `body` is unknown: it came over the network, so check its shape before using it.
   const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
-  if (status === 200 && Array.isArray(b.results)) return { kind: 'ok', results: b.results as Flight[] };
+  if (status === 200 && Array.isArray(b.results) && typeof b.page === 'number'
+      && typeof b.pageSize === 'number' && typeof b.total === 'number') {
+    return { kind: 'ok', results: b.results as Flight[], page: b.page, pageSize: b.pageSize, total: b.total };
+  }
   if (status === 400 && typeof b.errors === 'object' && b.errors !== null) {
     return { kind: 'invalid', errors: b.errors as Record<string, string> };
   }
   return { kind: 'failed', message: typeof b.message === 'string' ? b.message : GENERIC_FAILURE };
 }
 
-export async function searchFlights(form: SearchForm): Promise<SearchOutcome> {
+export async function searchFlights(form: SearchForm, page: number): Promise<SearchOutcome> {
   try {
-    const res = await fetch(`/api/flights?${toQueryString(form)}`); // Vite proxies /api to the api container
+    const res = await fetch(`/api/flights?${toQueryString(form, page)}`); // Vite proxies /api to the api container
     const body = await res.json().catch(() => null); // not JSON (e.g. a proxy error page) -> null
     return readSearchResponse(res.status, body);
   } catch {
