@@ -3,7 +3,9 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Current phase: 5 — Pagination, stale requests, double-submit (built 2026-12-05, branch `phase-5-pagination`)
-Next step: Daniel's Phase 5 hands-on change, then Phase 6 (alert CRUD) in a new session.
+Next step: Phase 6 (alert CRUD) in a new session.
+
+**Phase 5 hands-on (2026-12-05, done by Daniel):** added a "Last" button (`runSearch(submitted, Math.ceil(total / pageSize))`, same `disabled` as Next) after a piece-by-piece walkthrough of the Next button. `verify.ps1` all passed; browser: Last → "page 2 of 2", Next and Last greyed out. Merged as PR #3.
 
 **Built:** `page` (1–10000, default 1) + `pageSize` (1–50, default 10) in `parseSearchQuery`; `buildSearchSql` returns a page query (`LIMIT $n OFFSET $n`) and a `COUNT(*)` query from the same `WHERE`; API replies `{ results, page, pageSize, total }`. UI asks for 5 per page (seed has ≤ 8 rows per route/day), shows "N flights found · page X of Y" + Previous/Next, pages through the *submitted* search, disables Search while loading, and drops stale answers with a `useRef` request counter. `pool.ts`: `connectionTimeoutMillis: 2000`.
 
@@ -58,4 +60,4 @@ If the assessment date lands early, cut from the bottom: keep Tier A, one debugg
 Express request lifecycle (middleware, central error handler) · dynamic SQL with placeholders + pagination · React async state (overlapping requests, updating after mutations) · reading an unfamiliar repo fast · JS testing.
 
 ## Retention (quizzes paused 2026-12-04)
-Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). Open: `schema_migrations` (purpose answered right 2026-12-05; "what goes wrong without it" still NOT YET).
+Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). Open: `schema_migrations` (purpose answered right 2026-12-05; "what goes wrong without it" NOT YET twice → now asked open-book).
