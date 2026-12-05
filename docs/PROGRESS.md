@@ -3,7 +3,9 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Current phase: 5 — Pagination, stale requests, double-submit
-Next step: Phase 4 hands-on (Daniel makes one small UI change himself), then Phase 5 in a new session.
+Next step: Phase 5 in a new session.
+
+**Phase 4 hands-on (2026-12-05, done by Daniel):** added "N flights found" above the results (JSX `{}` + a `<>` fragment, after hitting the "Adjacent JSX elements" error). `verify.ps1` all passed; browser shows "5 flights found".
 
 **Phase 4 open items:** with the db stopped, the UI's "failed" message took ~10 s (api waits before giving up; cause not investigated). Origin/destination are text inputs (airport dropdowns planned).
 
