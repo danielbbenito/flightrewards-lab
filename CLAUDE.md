@@ -34,7 +34,7 @@ Tier A first (phases 1–7: search with filters/sort/pagination, loading/error/e
 - Never delete the Postgres volume (`docker compose down -v`) or reset data without Daniel's explicit OK. Explain destructive commands first.
 - No secrets in committed files; `.env` is gitignored, `.env.example` is committed.
 - A demo user is a teaching shortcut, not security; say so wherever it appears.
-- Small, logical commits.
+- Small, logical commits. Daniel uses **Sourcetree** (3.4.15) for git, not the terminal: give him Sourcetree steps for anything git-related.
 
 ## Docs (keep true to the code)
 docs/PROGRESS.md (current phase, verified results, next step), docs/ARCHITECTURE.md (how it's built), docs/CHEATSHEET.md. README.md arrives in Phase 7.
