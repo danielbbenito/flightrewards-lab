@@ -13,6 +13,7 @@ const SORTS = {
   departs_asc: 'f.departs_at ASC, fa.points_required ASC, fa.id',
   points_asc: 'fa.points_required ASC, f.departs_at ASC, fa.id',
   points_desc: 'fa.points_required DESC, f.departs_at ASC, fa.id',
+  arrives_asc: 'f.arrives_at ASC, fa.points_required ASC, fa.id',
 } as const;
 type Sort = keyof typeof SORTS;
 

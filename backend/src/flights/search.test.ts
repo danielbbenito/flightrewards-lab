@@ -94,6 +94,7 @@ test('maxPoints alone takes $5 (numbering has no gaps)', () => {
 
 test('sort picks ORDER BY from the allow-list', () => {
   assert.match(buildSearchSql({ ...base, sort: 'points_asc' }).text, /ORDER BY fa\.points_required ASC/);
+  assert.match(buildSearchSql({ ...base, sort: 'arrives_asc' }).text, /ORDER BY f\.arrives_at ASC/);
   assert.match(buildSearchSql({ ...base, sort: 'points_desc' }).text, /ORDER BY fa\.points_required DESC/);
   assert.match(buildSearchSql(base).text, /ORDER BY f\.departs_at ASC/);
 });
