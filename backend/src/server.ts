@@ -29,9 +29,11 @@ app.get('/api/flights', async (req, res) => {
   }
   // 2. Query with placeholders. A failure here is OUR problem -> 500, details only in the log.
   try {
-    const { text, values } = buildSearchSql(parsed.params);
-    const result = await pool.query(text, values);
-    res.json({ results: result.rows });
+    const { text, values, countText, countValues } = buildSearchSql(parsed.params);
+    const count = await pool.query(countText, countValues); // how many match in total
+    const page = await pool.query(text, values);            // just this page's rows
+    const { page: pageNumber, pageSize } = parsed.params;
+    res.json({ results: page.rows, page: pageNumber, pageSize, total: count.rows[0].total });
   } catch (err) {
     console.error('Flight search failed:', err);
     res.status(500).json({ message: 'Search failed, please try again' });
