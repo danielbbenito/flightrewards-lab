@@ -1,6 +1,6 @@
 # Architecture — Reward Flight Search & Alert Manager
 
-> Status (2026-12-05): Phases 1–4 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights`, React search form + results). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
+> Status (2026-12-05): Phases 1–5 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights` with pagination, React search form + paged results). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
 
 ## Level 0 — one sentence
 
@@ -38,7 +38,7 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 **1.2 Talk to the API**
 - 1.2.1 Built: `toQueryString` (`frontend/src/searchApi.ts`) builds the query with `URLSearchParams`, trimming values and leaving out empty optional fields.
 - 1.2.2 Built: `searchFlights` = `fetch` + `async/await` + `try/catch`. `fetch` does **not** throw on 400/500, so `readSearchResponse(status, body)` sorts every answer into `ok | invalid | failed`; only a network failure lands in `catch`.
-- 1.2.3 Built: one `status` state (`idle | loading | ok | invalid | failed`) in `App.tsx` decides which UI shows. Not handled yet (Phase 5): double-submit and stale/overlapping responses (`AbortController`).
+- 1.2.3 Built: one `status` state (`idle | loading | ok | invalid | failed`) in `App.tsx` decides which UI shows. Double-submit: the Search button is `disabled` while `loading`. Stale/overlapping responses: `runSearch` numbers each request with a `useRef` counter and drops any answer that isn't from the newest request. Previous/Next re-run the `submitted` form (not the live form) with another page.
 - 1.2.4 Observed: with the db stopped, the "failed" message took ~10 s to appear (the api waits before giving up). Cause not investigated yet.
 
 **1.3 Render and stay in sync**
@@ -52,14 +52,14 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - 2.1.3 Handlers read `req.params`, `req.query` (always strings), `req.body`, call a service and reply with `res.status(…).json(…)`.
 
 **2.2 Validation and rules**
-- 2.2.1 Built for search: `parseSearchQuery` (`backend/src/flights/search.ts`) converts and checks the query string (3-letter codes, real dates, integer ranges, allowed cabin/sort values, repeated params rejected) → 400 `{ errors: { field: message } }`. Page-size cap arrives with pagination in Phase 5.
+- 2.2.1 Built for search: `parseSearchQuery` (`backend/src/flights/search.ts`) converts and checks the query string (3-letter codes, real dates, integer ranges, allowed cabin/sort values, repeated params rejected) → 400 `{ errors: { field: message } }`. `page` 1–10000 (default 1), `pageSize` 1–50 (default 10; the cap stops one request asking for everything).
 - 2.2.2 Business rules live in services: origin ≠ destination, date range in order, points > 0. Duplicate-alert prevention comes later.
 - 2.2.3 **Demo user (teaching shortcut, not security):** a fixed user id stands in for "the logged-in user" until Phase 8 replaces it with real auth and ownership checks in the SQL `WHERE`.
 
 **2.3 Database access**
 - 2.3.1 One shared `pg.Pool`, configured from the `DATABASE_URL` environment variable.
 - 2.3.2 Values go in as `$1, $2…` placeholders. Column names for `ORDER BY` can't be placeholders, so they come from a fixed allow-list.
-- 2.3.2a Built: `buildSearchSql` adds each filter with the next `$n`; the date filter is `[day 00:00 UTC, +1 day)` on the raw `departs_at` column so the route index stays usable; sort comes from the `SORTS` map; `LIMIT 50` until Phase 5.
+- 2.3.2a Built: `buildSearchSql` adds each filter with the next `$n`; the date filter is `[day 00:00 UTC, +1 day)` on the raw `departs_at` column so the route index stays usable; sort comes from the `SORTS` map; `LIMIT $n OFFSET $n` are the last two placeholders. It also returns `countText`/`countValues`: `SELECT COUNT(*)` over the same `FROM … WHERE`, without ORDER BY/LIMIT. The route runs both and replies `{ results, page, pageSize, total }`.
 - 2.3.3 Now: each route catches its own DB errors (search → 500 `{ message }`, health → 503). *Planned:* one error middleware: validation → 400, not found → 404, unique violation (`23505`) → 409, anything else → 500 with a generic message (details only in server logs).
 
 **3.1 Schema**
@@ -73,8 +73,8 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - 3.2.3 On api start the seed runs with `--if-empty` (skips if data exists). Full re-seed is explicit (`docker compose exec api npm run seed`), runs in one transaction, and never deletes the Docker volume.
 
 **3.3 Querying**
-- 3.3.1 Search = `SELECT … FROM flights JOIN airports (×2) JOIN airlines JOIN flight_availability WHERE … ORDER BY … LIMIT 50` (built). One result row = one cabin on one flight. *Planned (Phase 5):* `OFFSET` + a `COUNT(*)` for total pages.
-- 3.3.2 Index `flights_route_departure_idx` on (origin, destination, departs_at) exists; `EXPLAIN` shows an Index Scan. Before/after timings with `EXPLAIN ANALYZE` come in Phase 5.
+- 3.3.1 Search = `SELECT … FROM flights JOIN airports (×2) JOIN airlines JOIN flight_availability WHERE … ORDER BY … LIMIT … OFFSET …` plus a `COUNT(*)` for total pages (built). One result row = one cabin on one flight. OFFSET still reads the skipped rows; fine at this size (keyset pagination would matter only for deep pages).
+- 3.3.2 Index `flights_route_departure_idx` on (origin, destination, departs_at) exists; `EXPLAIN` shows an Index Scan. `EXPLAIN ANALYZE` of the paged query (Phase 5): every table read by an index, 0.12 ms execution.
 - 3.3.3 Multi-step writes (e.g. update availability + insert notification in Phase 11) run in one transaction.
 
 ## Docker — how the pieces are coordinated
@@ -108,7 +108,7 @@ flightrewards-lab/
 │   │   ├── server.ts         # entry: routes (health, flights) + starts listening   [built]
 │   │   ├── flights/search.ts # search validation + SQL builder; search.test.ts next to it   [built]
 │   │   ├── app.ts            # builds the Express app (importable by tests without listening)
-│   │   ├── db/pool.ts        # the shared pg Pool
+│   │   ├── db/pool.ts        # the shared pg Pool (2 s connection timeout)
 │   │   ├── db/migrate.ts     # applies migrations in order
 │   │   ├── db/seed.ts        # deterministic seed
 │   │   ├── routes/           # HTTP only: parse request, call service, send response
