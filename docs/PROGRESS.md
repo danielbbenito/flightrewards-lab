@@ -3,9 +3,9 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Current phase: 4 — React search form + results
-Next step: a search form in React that calls `GET /api/flights` and shows results with loading, error (incl. the 400 field errors) and empty states. Before Claude builds it: Daniel's hands-on task from Phase 3 (below).
+Next step: a search form in React that calls `GET /api/flights` and shows results with loading, error (incl. the 400 field errors) and empty states.
 
-**Daniel's hands-on task (do it yourself, ask for hints only):** add sort option `arrives_asc` (earliest arrival first). Where: the `SORTS` map in `backend/src/flights/search.ts`, plus one new test in `search.test.ts` written first. Check: `npm --prefix backend test` (project root), then `docker compose restart api` and request `...&sort=arrives_asc`.
+**Hands-on (2026-12-05, done by Daniel):** added sort `arrives_asc` (test first). Hit and fixed two bugs himself: wrong table nickname (`fa.arrives_at` → 500, found via `docker compose logs api`) and a copied test expectation. 11/11 tests pass; real request sorted by arrival.
 
 ## Done
 | Phase | Date | Result (verified by running it) |
