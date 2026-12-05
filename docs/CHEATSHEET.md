@@ -101,6 +101,8 @@ cd C:\Users\User\source\flightrewards-lab
 | `backend/src/db/migrate.ts`, `seed.ts` | Apply new migrations; fill the flight tables with fixed fictional data. |
 | `backend/src/flights/search.ts` | Flight search: checks the query string, builds the SQL (section 12). |
 | `backend/src/flights/search.test.ts` | Tests for `search.ts`. |
+| `frontend/src/App.tsx` | The search screen: form, status, results table (section 13). |
+| `frontend/src/searchApi.ts` | Calls `/api/flights` and sorts the answer into ok / invalid / failed. Tests in `searchApi.test.ts`. |
 | `scripts/verify.ps1` | One command that checks everything (see section 11). |
 
 ---
@@ -144,7 +146,7 @@ cd C:\Users\User\source\flightrewards-lab
 ## 9. The frontend (React + Vite)
 
 - Open the app at `http://localhost:5173` (the web service). The api alone is still at `http://localhost:3000/api/health`.
-- The trip: browser asks web for `/api/health` → Vite's **proxy** forwards it to `api:3000` → api asks db → JSON comes back → React draws it.
+- The trip: browser asks web for `/api/...` → Vite's **proxy** forwards it to `api:3000` → api asks db → JSON comes back → React draws it.
 - **proxy:** Vite forwards `/api/...` requests to the api. Needed because the browser can't resolve the Docker name `api`, but Vite runs inside Docker and can.
 - **component:** a function that returns what to draw. Ours is `App` in `frontend/src/App.tsx` (like a MonoBehaviour that draws UI).
 - **state** (`useState`): data that makes React redraw the component when it changes.
@@ -188,7 +190,7 @@ cd C:\Users\User\source\flightrewards-lab
 
 ## 12. Flight search API (Phase 3)
 
-`GET /api/flights?origin=MNL&destination=SIN&date=2027-01-05` plus optional `passengers` (1–9, default 1), `cabin`, `maxPoints`, `sort` (`departs_asc` default, `points_asc`, `points_desc`). Max 50 results.
+`GET /api/flights?origin=MNL&destination=SIN&date=2027-01-05` plus optional `passengers` (1–9, default 1), `cabin`, `maxPoints`, `sort` (`departs_asc` default, `arrives_asc`, `points_asc`, `points_desc`). Max 50 results.
 
 **Trace one request yourself (where to look):**
 1. `backend/src/server.ts`, the `app.get('/api/flights', ...)` route: the entry point.
@@ -201,3 +203,32 @@ cd C:\Users\User\source\flightrewards-lab
 Bad input shows the 400 body: `try { Invoke-RestMethod "http://localhost:3000/api/flights" } catch { $_.ErrorDetails.Message }`.
 
 **Run the tests** (NORMAL PowerShell, project root): `npm --prefix backend test`. No database needed, because both functions are pure: input in, output out.
+
+---
+
+## 13. Search screen (Phase 4)
+
+Open `http://localhost:5173`, fill the form, click Search. Data is fictional (seed: 2027-01-01 to 2027-03-01; e.g. MNL→SIN on 2027-01-05).
+
+**Trace one click yourself (where to look):**
+1. `frontend/src/App.tsx`, `onSubmit`: stops the page reload (`e.preventDefault()`), sets status to `loading`.
+2. → `searchFlights(form)` in `frontend/src/searchApi.ts`: `toQueryString` builds the URL, `fetch` sends it.
+3. → Vite proxy → api → section 12.
+4. → `readSearchResponse(status, body)`: 200 → `ok`, 400 → `invalid` (field errors), anything else → `failed`.
+5. → `setStatus(...)` → React redraws; the block for that status shows.
+
+| Status | Screen |
+|---|---|
+| `idle` | "Choose a route and date" (before the first search) |
+| `loading` | "Searching…" |
+| `ok`, 0 rows | "No flights match this search." (empty is not an error) |
+| `ok`, rows | results table |
+| `invalid` | red message next to each bad field (from the API's 400) |
+| `failed` | red "Search failed…" (500) or "Could not reach the API." (network) |
+
+- **controlled input:** the input shows a state value, and every keystroke writes it back with `setForm({ ...form, [name]: value })`. State is the one source of truth.
+- **`{ ...form, x: 1 }`** (JS "spread"): a copy of `form` with one field changed. React only redraws when it gets a *new* object, so never edit `form` in place.
+- **`fetch` doesn't throw on 400/500.** It only throws when no answer arrives at all. Always check the status.
+- **`key` in a list:** tells React which row is which between redraws. Must be unique per row.
+- **Run the tests** (NORMAL PowerShell, project root): `npm --prefix frontend test`.
+- Not handled yet (Phase 5): clicking Search twice quickly, or an old slow answer arriving after a newer one.

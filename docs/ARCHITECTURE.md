@@ -1,6 +1,6 @@
 # Architecture — Reward Flight Search & Alert Manager
 
-> Status (2026-12-05): Phases 1–3 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights`). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
+> Status (2026-12-05): Phases 1–4 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights`, React search form + results). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
 
 ## Level 0 — one sentence
 
@@ -31,17 +31,18 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 ## Level 3 — concrete details
 
 **1.1 Collect criteria**
-- 1.1.1 Each input is a *controlled input*: its value comes from `useState` and `onChange` writes it back.
-- 1.1.2 The airport dropdowns are filled from `GET /api/airports`, not hardcoded in React.
-- 1.1.3 Light browser-side checks (required fields, passengers ≥ 1) give fast feedback only. The API re-checks everything.
+- 1.1.1 Built: each input is a *controlled input*: its value comes from one `form` state object (`useState<SearchForm>` in `App.tsx`) and `onChange` writes a new copy back.
+- 1.1.2 Now: origin/destination are plain text inputs. *Planned:* dropdowns filled from `GET /api/airports`, not hardcoded in React.
+- 1.1.3 Now: the form has `noValidate`, so all validation is the API's (its 400 messages show next to each field). *Planned:* light browser-side checks for fast feedback only; the API still re-checks everything.
 
 **1.2 Talk to the API**
-- 1.2.1 Build the URL with `URLSearchParams`, e.g. `/api/flights?origin=MNL&destination=NRT&date=…&passengers=2`.
-- 1.2.2 `fetch` + `async/await` + `try/catch`. `fetch` does **not** throw on 404/500, so code must check `response.ok`.
-- 1.2.3 One status value (`idle | loading | success | error`) decides which UI shows. Stale or overlapping responses get handled in Phase 5 (`AbortController`).
+- 1.2.1 Built: `toQueryString` (`frontend/src/searchApi.ts`) builds the query with `URLSearchParams`, trimming values and leaving out empty optional fields.
+- 1.2.2 Built: `searchFlights` = `fetch` + `async/await` + `try/catch`. `fetch` does **not** throw on 400/500, so `readSearchResponse(status, body)` sorts every answer into `ok | invalid | failed`; only a network failure lands in `catch`.
+- 1.2.3 Built: one `status` state (`idle | loading | ok | invalid | failed`) in `App.tsx` decides which UI shows. Not handled yet (Phase 5): double-submit and stale/overlapping responses (`AbortController`).
+- 1.2.4 Observed: with the db stopped, the "failed" message took ~10 s to appear (the api waits before giving up). Cause not investigated yet.
 
 **1.3 Render and stay in sync**
-- 1.3.1 Results render with `.map()` and a stable `key` (the availability row id).
+- 1.3.1 Built: results render with `.map()` into a table. The API doesn't send an id, so the `key` is `flightNumber-departsAt-cabin` (unique per row).
 - 1.3.2 Sort and page controls change state, which triggers a new request; the *server* sorts and pages.
 - 1.3.3 After an alert is created/edited/deleted, local state is updated from the API's response, not from what the form assumed.
 
@@ -118,9 +119,9 @@ flightrewards-lab/
     ├── Dockerfile
     ├── vite.config.ts        # includes the /api proxy to http://api:3000
     └── src/
-        ├── main.tsx, App.tsx
-        ├── api/client.ts     # every fetch call lives here
-        └── components/       # SearchForm, ResultsList, Pagination, AlertsPage, AlertForm
+        ├── main.tsx, App.tsx # App = search form + results + status   [built]
+        ├── searchApi.ts      # fetch /api/flights + pure helpers; searchApi.test.ts next to it   [built]
+        └── components/       # split out SearchForm, ResultsList, ... when App.tsx gets too big (alerts, Phase 6)
 ```
 
 Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A separate repository layer only earns its place if services get large or SQL needs to be shared, and that call gets made with evidence, not up front.
@@ -130,5 +131,5 @@ Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A
 - **TypeScript**, run directly by Node 26; `tsc --noEmit` only type-checks.
 - **Images:** `node:26-alpine`, `postgres:18`.
 - **Flights vs availability:** split (see 3.1.1).
-- **Test runner:** Node's built-in `node --test` (`npm test` in backend/), no extra dependency. It finds `*.test.ts` files itself. Tests sit next to the code they test.
+- **Test runner:** Node's built-in `node --test` (`npm test` in backend/ and frontend/), no extra dependency. Frontend tests cover the pure logic in `searchApi.ts`; the screen is checked in the browser (component tests would need Vitest + Testing Library: not added). It finds `*.test.ts` files itself. Tests sit next to the code they test.
 - **Phase 3 kept it flat:** no `routes/`/`services/` folders yet; one route in `server.ts` and one `flights/search.ts`. Split when there's a second resource (Phase 6 alerts).
