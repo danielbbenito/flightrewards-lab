@@ -2,6 +2,7 @@
 // Network logic lives in searchApi.ts; this file is only "what to draw, and when".
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { searchFlights, type SearchForm, type SearchOutcome } from './searchApi.ts';
+import { Alerts } from './Alerts.tsx';
 
 // Exactly one of these at a time decides the screen (like an AI state machine: one state, one behaviour).
 type Status = { kind: 'idle' } | { kind: 'loading' } | SearchOutcome;
@@ -123,6 +124,8 @@ export function App() {
       </>
         )}
       </section>
+
+      <Alerts />
     </main>
   );
 }
