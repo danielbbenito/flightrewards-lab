@@ -63,7 +63,7 @@ async function currentUserId(): Promise<number> {
 // READ the list: GET /api/alerts -> 200 { alerts: [...] }, newest first.
 app.get('/api/alerts', async (_req, res) => {
   const result = await pool.query(
-    `SELECT ${ALERT_COLUMNS} FROM flight_alerts WHERE user_id = $1 ORDER BY created_at DESC, id DESC`,
+    `SELECT ${ALERT_COLUMNS} FROM flight_alerts WHERE user_id = $1 ORDER BY active DESC, created_at DESC, id DESC`,
     [await currentUserId()],
   );
   res.json({ alerts: result.rows });
