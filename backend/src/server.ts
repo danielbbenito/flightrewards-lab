@@ -2,8 +2,17 @@
 import express from 'express'; // third-party HTTP framework
 import { pool } from './db/pool.ts'; // our own code
 import { parseSearchQuery, buildSearchSql } from './flights/search.ts'; // our own code
+import {
+  parseAlertInput, parseAlertId, buildAlertInsert, buildAlertUpdate, dbErrorToFieldErrors,
+  ALERT_COLUMNS, DEMO_USER_SQL, type AlertFields,
+} from './alerts/alerts.ts'; // our own code
 
 const app = express();
+
+// Middleware = a function every request passes through BEFORE it reaches a route (in the order
+// they are added). express.json(): if the request says "Content-Type: application/json", read the
+// body text and put the parsed object in req.body. Without it, req.body is undefined.
+app.use(express.json());
 
 // Route: when an HTTP GET request arrives for /api/health, run this function.
 // req = the incoming request, res = the response we build and send back.
@@ -38,6 +47,74 @@ app.get('/api/flights', async (req, res) => {
     console.error('Flight search failed:', err);
     res.status(500).json({ message: 'Search failed, please try again' });
   }
+});
+
+// ---------- Flight alerts: Create, Read, Update, Delete ----------
+// These routes have no try/catch: Express 5 passes any error thrown in an async route to the
+// error-handling middleware at the bottom of this file, which decides 400 vs 500 in ONE place.
+
+// DEMO USER: who is making this request? Until Phase 8 (login) the answer is always the demo user.
+// Teaching shortcut, not security. Phase 8 replaces only this function.
+async function currentUserId(): Promise<number> {
+  const result = await pool.query<{ id: number }>(DEMO_USER_SQL);
+  return result.rows[0].id;
+}
+
+// READ the list: GET /api/alerts -> 200 { alerts: [...] }, newest first.
+app.get('/api/alerts', async (_req, res) => {
+  const result = await pool.query(
+    `SELECT ${ALERT_COLUMNS} FROM flight_alerts WHERE user_id = $1 ORDER BY created_at DESC, id DESC`,
+    [await currentUserId()],
+  );
+  res.json({ alerts: result.rows });
+});
+
+// CREATE: POST /api/alerts with a JSON body -> 201 Created + the new alert (with its id).
+app.post('/api/alerts', async (req, res) => {
+  const parsed = parseAlertInput(req.body, 'create');
+  if (!parsed.ok) { res.status(400).json({ errors: parsed.errors }); return; }
+  const { text, values } = buildAlertInsert(parsed.fields as AlertFields, await currentUserId());
+  const result = await pool.query(text, values);
+  res.status(201).json(result.rows[0]);
+});
+
+// UPDATE part of one alert: PATCH /api/alerts/7 { "active": false } -> 200 + the alert as it is now.
+// ":id" is a route parameter: Express puts whatever is in that part of the URL into req.params.id.
+app.patch('/api/alerts/:id', async (req, res) => {
+  const id = parseAlertId(req.params.id);
+  if (id === null) { res.status(404).json({ message: 'Alert not found' }); return; }
+  const parsed = parseAlertInput(req.body, 'update');
+  if (!parsed.ok) { res.status(400).json({ errors: parsed.errors }); return; }
+  const { text, values } = buildAlertUpdate(parsed.fields, id, await currentUserId());
+  const result = await pool.query(text, values);
+  // 0 rows changed: no alert with this id FOR THIS USER (someone else's alert counts as not found).
+  if (result.rowCount === 0) { res.status(404).json({ message: 'Alert not found' }); return; }
+  res.json(result.rows[0]);
+});
+
+// DELETE: DELETE /api/alerts/7 -> 204 No Content (success, and nothing to send back).
+app.delete('/api/alerts/:id', async (req, res) => {
+  const id = parseAlertId(req.params.id);
+  if (id === null) { res.status(404).json({ message: 'Alert not found' }); return; }
+  const result = await pool.query('DELETE FROM flight_alerts WHERE id = $1 AND user_id = $2', [id, await currentUserId()]);
+  if (result.rowCount === 0) { res.status(404).json({ message: 'Alert not found' }); return; }
+  res.status(204).end();
+});
+
+// Error-handling middleware: Express knows it by its FOUR parameters (err first). It must come
+// after the routes. Without it, Express's default handler answers with an HTML page that can
+// include the stack trace: details a client should never see.
+app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const fieldErrors = dbErrorToFieldErrors(err); // e.g. unknown airport code: the caller's mistake
+  if (fieldErrors) { res.status(400).json({ errors: fieldErrors }); return; }
+  const status = (err as { status?: unknown }).status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    // From express.json(): the body wasn't valid JSON (or was too large).
+    res.status(status).json({ errors: { body: 'must be valid JSON' } });
+    return;
+  }
+  console.error(`${req.method} ${req.path} failed:`, err); // full detail in the log only
+  res.status(500).json({ message: 'Something went wrong, please try again' });
 });
 
 const port = Number(process.env.PORT ?? 3000);

@@ -98,7 +98,7 @@ export function parseSearchQuery(query: Record<string, unknown>): ParseResult {
 }
 
 // "2027-02-30" matches the pattern but isn't a real day: round-trip it through Date to check.
-function isRealDate(s: string): boolean {
+export function isRealDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
