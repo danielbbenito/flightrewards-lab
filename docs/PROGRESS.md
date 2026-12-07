@@ -2,18 +2,20 @@
 
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
-## Current phase: 5 — Pagination, stale requests, double-submit (built 2026-12-05, branch `phase-5-pagination`)
-Next step: Phase 6 (alert CRUD) in a new session.
+## Current phase: 6 — Alert CRUD with a demo user (built 2026-12-07, branch `phase-6-alerts`)
+Next step: Phase 6 hands-on (Daniel's own small change), then Phase 7 (Tier A completion) in a new session.
 
-**Phase 5 hands-on (2026-12-05, done by Daniel):** added a "Last" button (`runSearch(submitted, Math.ceil(total / pageSize))`, same `disabled` as Next) after a piece-by-piece walkthrough of the Next button. `verify.ps1` all passed; browser: Last → "page 2 of 2", Next and Last greyed out. Merged as PR #3.
+**Built:**
+- Migration `002_create_users_and_alerts.sql`: `users` (email UNIQUE, no password yet) + the **demo user** row `demo@example.test`; `flight_alerts` (user_id FK `ON DELETE CASCADE`; origin/destination FK → `airports(iata_code)`; depart_from/depart_to dates; passengers 1–9; max_points/cabin nullable = "any"; active; timestamps). Named constraints (`alert_origin_airport`, `alert_dates_in_order`, …) so refusals map to field errors. Index on `user_id`.
+- `backend/src/alerts/alerts.ts`: `parseAlertInput(body, 'create'|'update')`, `parseAlertId`, `buildAlertInsert`, `buildAlertUpdate` (SET only the sent columns, names from an allow-list), `dbErrorToFieldErrors` (23503/23514 → 400).
+- `server.ts`: `express.json()` middleware; `GET/POST /api/alerts`, `PATCH/DELETE /api/alerts/:id` (201 / 200 / 204 / 404); every query has `AND user_id = $n`, the id from `currentUserId()` (always the demo user until Phase 8); one error-handling middleware (field errors → 400, bad JSON → 400, else safe 500 + full log). Alert routes have no try/catch: Express 5 forwards async errors to it.
+- Frontend: `alertsApi.ts` (pure `toAlertBody`, `alertToForm`, `readAlertResponse`, `readAlertList` + fetch wrappers), `Alerts.tsx` (one form for create/edit, list with Pause/Resume, Edit, Delete with a confirm box, visible demo-user warning; list re-fetched after every change; `useEffect` loads it on first draw). `App.tsx` renders `<Alerts />`.
 
-**Built:** `page` (1–10000, default 1) + `pageSize` (1–50, default 10) in `parseSearchQuery`; `buildSearchSql` returns a page query (`LIMIT $n OFFSET $n`) and a `COUNT(*)` query from the same `WHERE`; API replies `{ results, page, pageSize, total }`. UI asks for 5 per page (seed has ≤ 8 rows per route/day), shows "N flights found · page X of Y" + Previous/Next, pages through the *submitted* search, disables Search while loading, and drops stale answers with a `useRef` request counter. `pool.ts`: `connectionTimeoutMillis: 2000`.
+**Verified (2026-12-07):** backend 32 tests (17 new), frontend 18 tests (8 new), new ones seen failing first (module missing). `verify.ps1` all passed. Real requests: create → 201; unknown airport `XYZ` → 400 `origin is not a known airport code` (from the FK); 4 bad fields + unknown `maxPoint` → 400 listing all; `{not json` → 400; no body → 400; PATCH `{active:false,maxPoints:30000}` → 200; PATCH only `departTo` before departFrom → 400 (from the CHECK); PATCH `{}` → 400; PATCH id 999999 / `abc` → 404; DELETE → 204, again → 404; db stopped → 500 safe message. Browser: create, XYZ error next to the field, Edit (form filled, "Save changes") → 40,000 business, Pause → greyed "Paused", Delete with Cancel → kept, with OK (confirm stubbed in the pane, which can't click dialogs) → gone. Persistence: `docker compose down` + `up -d` (no `-v`) → the paused alert is still listed.
 
-**Verified:** backend 15 tests, frontend 10 tests (new ones seen failing first). `verify.ps1` all passed. Real requests SIN→LHR 2027-02-27 pageSize 5: page 1 = 5 rows, page 2 = 1, page 3 = 0, total 6; `page=0|abc|1.5`, `pageSize=51` → 400. Browser: page 1 of 2 → Next → page 2 (still SIN→LHR after editing To without searching); button shows "Searching…" disabled while loading; stale race (temporary 3 s API delay on MNL, removed after): MNL answer arrived after SIN→LHR and was ignored. `EXPLAIN ANALYZE` of the paged query: index scans only, 0.12 ms.
+**Seen while testing:** ids skip numbers (a refused INSERT still uses up an identity number). Docker Desktop wasn't running at the start: `docker` commands fail with "failed to connect to the docker API ... dockerDesktopLinuxEngine" → start Docker Desktop.
 
-**Timeout fix (evidence):** db stopped → search took 5 s (log: `getaddrinfo EAI_AGAIN db`, Docker DNS can't resolve a stopped container). After the 2 s timeout: 2.0 s ×3, safe 500, api stays up. Gotcha found while testing: restarting the api *while db is stopped* makes `migrate` fail on start, so the api never comes up (proxy → 502). Start db first.
-
-**Open items:** origin/destination are text inputs (airport dropdowns planned). OFFSET reads and throws away skipped rows; fine here, keyset pagination only matters for deep pages.
+**Open items:** origin/destination are text inputs (airport dropdowns planned). No duplicate-alert prevention (Tier B). Frontend has no component tests (screen checked in the browser).
 
 ## Done
 | Phase | Date | Result (verified by running it) |
@@ -24,7 +26,8 @@ Next step: Phase 6 (alert CRUD) in a new session.
 | 3 Search API | 2026-12-05 | `GET /api/flights` (`backend/src/flights/search.ts` + route in `server.ts`). 11 `node --test` tests seen failing first, then passing. Real requests: filters/sorts correct (2 pax drops a 1-seat cabin), empty → `{"results":[]}`, bad input → 400 per-field errors, `sort=...;DROP TABLE` → 400, db stopped → 500 safe message. `verify.ps1` all passed. Hands-on: Daniel added `arrives_asc` (test first) and fixed two bugs himself. |
 | 4 Search UI | 2026-12-05 | `frontend/src/App.tsx` (controlled form, one `status` state, results table) + `frontend/src/searchApi.ts`. 8 frontend `node --test` tests seen failing first (module missing), then passing; `verify.ps1` now runs them, all passed. Browser screenshots: results (MNL→SIN 2027-01-05, 5 rows), 400 field errors (MNL→MNL, 12 pax), empty (MNL→LHR), loading, failed (db stopped), recovered after `start db`. |
 | 4 hands-on | 2026-12-05 | Daniel added "N flights found" (JSX `{}` + `<>` fragment). |
-| 5 Pagination + reliability | 2026-12-05 | See "Current phase" above. |
+| 5 Pagination + reliability | 2026-12-05 | `page`/`pageSize` + `LIMIT/OFFSET` + `COUNT(*)`; pager on the submitted search; Search disabled while loading; stale answers dropped (`useRef` counter); 2 s db connection timeout. 15 + 10 tests. Hands-on: Daniel added a "Last" button. |
+| 6 Alert CRUD | 2026-12-07 | See "Current phase" above. |
 | Workflow | 2026-12-04 | `/phase` skill, `scripts/verify.ps1` (typechecks, tests, 3 services, health), one phase per session. |
 
 ## Decisions
@@ -34,7 +37,7 @@ Next step: Phase 6 (alert CRUD) in a new session.
 - **Index** on (origin, destination, departs_at) added in Phase 2; `EXPLAIN` confirms it's used.
 - **Bug fixed (2026-12-02):** stopping db crashed the api ("Unhandled 'error' event"). Fix: `pool.on('error')` in `backend/src/db/pool.ts`.
 - **Pagination = LIMIT/OFFSET + a separate COUNT(*)** (Phase 5): simplest to explain; total pages for the UI. Stale answers are ignored with a request counter (not `AbortController`): simpler, and the old request finishing harmlessly is fine for a read.
-- Users/alerts arrive with the Phase 6 migration.
+- **Alerts (Phase 6):** origin/destination reference `airports(iata_code)` directly (readable rows, no extra JOIN; the code is UNIQUE so it can be a FK target). Date *range* (from/to) rather than one date. PATCH = partial update. Bad id → 404 (not 400). Demo user is a real row found by email; Phase 8 replaces only `currentUserId()`. Kept flat (`alerts/alerts.ts` + routes in `server.ts`), no routes/services folders yet.
 
 ## Roadmap (brief §20)
 | Phase | What | Tier |
@@ -60,4 +63,4 @@ If the assessment date lands early, cut from the bottom: keep Tier A, one debugg
 Express request lifecycle (middleware, central error handler) · dynamic SQL with placeholders + pagination · React async state (overlapping requests, updating after mutations) · reading an unfamiliar repo fast · JS testing.
 
 ## Retention (quizzes paused 2026-12-04)
-Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). Open: `schema_migrations` (purpose answered right 2026-12-05; "what goes wrong without it" NOT YET twice → now asked open-book).
+Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). `schema_migrations` passed 2026-12-07 (open-book). Open: foreign keys (`REFERENCES` refuses a missing row; alerts' origin/destination) NOT YET once ("idk", 2026-12-07).

@@ -1,6 +1,6 @@
 # Architecture — Reward Flight Search & Alert Manager
 
-> Status (2026-12-05): Phases 1–5 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights` with pagination, React search form + paged results). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
+> Status (2026-12-07): Phases 1–6 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights` with pagination, React search form + paged results, alert CRUD for a demo user). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
 
 ## Level 0 — one sentence
 
@@ -44,26 +44,27 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 **1.3 Render and stay in sync**
 - 1.3.1 Built: results render with `.map()` into a table. The API doesn't send an id, so the `key` is `flightNumber-departsAt-cabin` (unique per row).
 - 1.3.2 Sort and page controls change state, which triggers a new request; the *server* sorts and pages.
-- 1.3.3 After an alert is created/edited/deleted, local state is updated from the API's response, not from what the form assumed.
+- 1.3.3 Built (`frontend/src/Alerts.tsx`): after an alert is created/edited/paused/deleted (or a 404 says it's gone), the list is fetched again with `GET /api/alerts`, so the screen shows what the database holds, not what the form assumed. The list first loads in `useEffect(…, [])`. One form serves create and edit (`editingId` null = create). Buttons are disabled while a request runs; Delete asks `window.confirm` first. A visible banner says it's the demo user.
 
 **2.1 Routing**
-- 2.1.1 An entry file creates the Express app, registers `express.json()`, routers and the error handler, then listens on `PORT`.
-- 2.1.2 One router per resource: `/api/health`, `/api/airports`, `/api/flights`, `/api/alerts`.
-- 2.1.3 Handlers read `req.params`, `req.query` (always strings), `req.body`, call a service and reply with `res.status(…).json(…)`.
+- 2.1.1 Built: `server.ts` creates the Express app, registers `express.json()` (middleware: parses JSON bodies into `req.body`), the routes, then the error-handling middleware (4 parameters, registered last), then listens on `PORT`.
+- 2.1.2 Built routes: `GET /api/health`, `GET /api/flights`, `GET /api/alerts`, `POST /api/alerts` (201), `PATCH /api/alerts/:id` (200), `DELETE /api/alerts/:id` (204). Unknown or other-user id → 404. *Planned:* `/api/airports`; a router per resource once `server.ts` gets too long.
+- 2.1.3 Handlers read `req.params` (`:id`), `req.query` (always strings), `req.body` (real JSON types), call pure helpers, run SQL and reply with `res.status(…).json(…)`.
 
 **2.2 Validation and rules**
 - 2.2.1 Built for search: `parseSearchQuery` (`backend/src/flights/search.ts`) converts and checks the query string (3-letter codes, real dates, integer ranges, allowed cabin/sort values, repeated params rejected) → 400 `{ errors: { field: message } }`. `page` 1–10000 (default 1), `pageSize` 1–50 (default 10; the cap stops one request asking for everything).
-- 2.2.2 Business rules live in services: origin ≠ destination, date range in order, points > 0. Duplicate-alert prevention comes later.
-- 2.2.3 **Demo user (teaching shortcut, not security):** a fixed user id stands in for "the logged-in user" until Phase 8 replaces it with real auth and ownership checks in the SQL `WHERE`.
+- 2.2.2 Built for alerts: `parseAlertInput(body, 'create'|'update')` (`backend/src/alerts/alerts.ts`): unknown fields rejected; codes, real dates, integer ranges (JSON numbers, not strings), cabin allow-list, `active` boolean; origin ≠ destination and from ≤ to when both are sent; create fills defaults, update returns only the sent fields (empty → 400). The database re-checks with named constraints (FK to `airports(iata_code)`, CHECKs); `dbErrorToFieldErrors` turns those refusals (codes 23503, 23514) into 400 field errors, e.g. a PATCH that sends only `departTo`. Duplicate-alert prevention comes later.
+- 2.2.3 **Demo user (teaching shortcut, not security):** a real `users` row (`demo@example.test`, inserted by migration 002). `currentUserId()` in `server.ts` always returns its id; every alert query filters `user_id = $n`. Phase 8 replaces only `currentUserId()` with the logged-in user.
 
 **2.3 Database access**
 - 2.3.1 One shared `pg.Pool`, configured from the `DATABASE_URL` environment variable.
 - 2.3.2 Values go in as `$1, $2…` placeholders. Column names for `ORDER BY` can't be placeholders, so they come from a fixed allow-list.
 - 2.3.2a Built: `buildSearchSql` adds each filter with the next `$n`; the date filter is `[day 00:00 UTC, +1 day)` on the raw `departs_at` column so the route index stays usable; sort comes from the `SORTS` map; `LIMIT $n OFFSET $n` are the last two placeholders. It also returns `countText`/`countValues`: `SELECT COUNT(*)` over the same `FROM … WHERE`, without ORDER BY/LIMIT. The route runs both and replies `{ results, page, pageSize, total }`.
-- 2.3.3 Now: each route catches its own DB errors (search → 500 `{ message }`, health → 503). *Planned:* one error middleware: validation → 400, not found → 404, unique violation (`23505`) → 409, anything else → 500 with a generic message (details only in server logs).
+- 2.3.3 Search and health still catch their own DB errors (500 / 503). Alert routes have no try/catch: Express 5 sends errors from async routes to the error-handling middleware at the bottom of `server.ts`: known constraint refusals → 400 field errors, bad JSON body → 400, anything else → 500 `{ message }` with details only in the server log. *Planned:* unique violation (`23505`) → 409 when duplicate alerts are blocked.
+- 2.3.4 Built: `buildAlertUpdate` puts only the sent fields in `SET`, column names from the `COLUMNS` allow-list, values as placeholders, `WHERE id = $n AND user_id = $n`, `RETURNING` the row. Dates are selected as `::text` so `'2027-01-05'` isn't turned into a JS Date at local midnight.
 
 **3.1 Schema**
-- 3.1.1 Built: `airports`, `airlines`, `flights` (the schedule), `flight_availability` (seats + points per flight per cabin; split because one flight has several cabins and availability changes often). *Planned:* `users` + `alerts` in Phase 6 (passwords in Phase 8).
+- 3.1.1 Built: `airports`, `airlines`, `flights` (the schedule), `flight_availability` (seats + points per flight per cabin; split because one flight has several cabins and availability changes often). Built (migration 002): `users` (no password until Phase 8) and `flight_alerts` (user FK `ON DELETE CASCADE`, origin/destination FK → `airports(iata_code)`, date range, passengers, optional max points/cabin, `active`, index on `user_id`).
 - 3.1.2 Constraints: primary keys, foreign keys with deliberate `ON DELETE` behaviour, `UNIQUE` (IATA code; airline + flight number + departure), `CHECK` (seats ≥ 0, points > 0, origin <> destination).
 - 3.1.3 Migrations are numbered `.sql` files applied in order and recorded in a `schema_migrations` table, so each runs once.
 
@@ -105,8 +106,9 @@ flightrewards-lab/
 │   ├── package.json
 │   ├── migrations/           # 001_init.sql, 002_…sql
 │   ├── src/
-│   │   ├── server.ts         # entry: routes (health, flights) + starts listening   [built]
+│   │   ├── server.ts         # entry: middleware, routes (health, flights, alerts), error handler   [built]
 │   │   ├── flights/search.ts # search validation + SQL builder; search.test.ts next to it   [built]
+│   │   ├── alerts/alerts.ts  # alert validation + SQL builders + DB-error mapping; alerts.test.ts   [built]
 │   │   ├── app.ts            # builds the Express app (importable by tests without listening)
 │   │   ├── db/pool.ts        # the shared pg Pool (2 s connection timeout)
 │   │   ├── db/migrate.ts     # applies migrations in order
@@ -121,7 +123,9 @@ flightrewards-lab/
     └── src/
         ├── main.tsx, App.tsx # App = search form + results + status   [built]
         ├── searchApi.ts      # fetch /api/flights + pure helpers; searchApi.test.ts next to it   [built]
-        └── components/       # split out SearchForm, ResultsList, ... when App.tsx gets too big (alerts, Phase 6)
+        ├── Alerts.tsx        # alert form + list (create/edit/pause/delete)   [built]
+        ├── alertsApi.ts      # fetch /api/alerts + pure helpers; alertsApi.test.ts   [built]
+        └── components/       # only if files get too big to read
 ```
 
 Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A separate repository layer only earns its place if services get large or SQL needs to be shared, and that call gets made with evidence, not up front.
@@ -132,4 +136,4 @@ Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A
 - **Images:** `node:26-alpine`, `postgres:18`.
 - **Flights vs availability:** split (see 3.1.1).
 - **Test runner:** Node's built-in `node --test` (`npm test` in backend/ and frontend/), no extra dependency. Frontend tests cover the pure logic in `searchApi.ts`; the screen is checked in the browser (component tests would need Vitest + Testing Library: not added). It finds `*.test.ts` files itself. Tests sit next to the code they test.
-- **Phase 3 kept it flat:** no `routes/`/`services/` folders yet; one route in `server.ts` and one `flights/search.ts`. Split when there's a second resource (Phase 6 alerts).
+- **Still flat after Phase 6:** routes in `server.ts`, logic in `flights/search.ts` and `alerts/alerts.ts`. The planned `routes/`/`services/` split waits until `server.ts` is hard to read; Phase 8 (auth) is the likely point.

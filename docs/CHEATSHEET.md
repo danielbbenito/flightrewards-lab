@@ -1,7 +1,7 @@
 # FlightRewards Lab — Cheat Sheet
 
 Only things we've actually built or used. Grows as the project grows.
-Last updated: 2026-12-04 (Phase 2 done; workflow section added).
+Last updated: 2026-12-07 (Phase 6: alerts).
 
 ---
 
@@ -49,6 +49,11 @@ browser ← web draws it ← JSON        ← api            ← rows      ←
 | placeholder | `$1`, `$2` in SQL. The values are sent separately, so user text can never become SQL code. |
 | allow-list | A fixed list of accepted choices (our sort options). Anything not on it is rejected. |
 | test | Code that runs our code with known input and checks the output. `npm test` runs them all. |
+| HTTP method | The verb of a request. GET = read, POST = create, PATCH = change part of, DELETE = remove. Same URL, different verb, different route. |
+| 201 / 204 / 404 | 201 Created (+ the new thing). 204 No Content (worked, nothing to send back). 404 Not Found (no such thing, or not yours). |
+| request body | Data sent *with* a POST/PATCH (JSON text), unlike the query string which is in the URL. Express gives it as `req.body`. |
+| middleware | A function every request passes through before (or after) the routes. `express.json()` reads the body; the error handler (4 parameters) turns errors into safe answers. |
+| route parameter | `:id` in `/api/alerts/:id`: that part of the URL arrives as `req.params.id` (text). |
 
 ---
 
@@ -103,6 +108,10 @@ cd C:\Users\User\source\flightrewards-lab
 | `backend/src/flights/search.test.ts` | Tests for `search.ts`. |
 | `frontend/src/App.tsx` | The search screen: form, status, results table (section 13). |
 | `frontend/src/searchApi.ts` | Calls `/api/flights` and sorts the answer into ok / invalid / failed. Tests in `searchApi.test.ts`. |
+| `backend/migrations/002_create_users_and_alerts.sql` | `users`, the demo user, `flight_alerts` (section 15). |
+| `backend/src/alerts/alerts.ts` | Alerts: checks the JSON body, builds INSERT/UPDATE SQL, maps DB refusals to 400. Tests in `alerts.test.ts`. |
+| `frontend/src/Alerts.tsx` | The alerts form and list. |
+| `frontend/src/alertsApi.ts` | Calls `/api/alerts` (GET/POST/PATCH/DELETE). Tests in `alertsApi.test.ts`. |
 | `scripts/verify.ps1` | One command that checks everything (see section 11). |
 
 ---
@@ -116,6 +125,7 @@ cd C:\Users\User\source\flightrewards-lab
 | Code edit doesn't show up | Didn't restart → `docker compose restart api`. |
 | New npm package "not found" in the container | Image not rebuilt → `docker compose up -d --build`. |
 | `/api/health` returns 503 | api is running but can't reach the DB → `docker compose logs api` for the real error. |
+| "failed to connect to the docker API ... dockerDesktopLinuxEngine" | Docker Desktop isn't running → start it from the Start menu, wait for "Engine running". |
 
 ---
 
@@ -246,3 +256,31 @@ Try it: SIN→LHR on 2027-02-27 → "6 flights found · page 1 of 2" → Next.
 - **Pager uses the *submitted* search:** Previous/Next re-run `submitted` (saved when Search was clicked), not the half-edited form.
 - **db stopped → error in ~2 s:** `connectionTimeoutMillis: 2000` in `backend/src/db/pool.ts` (default waits forever; the DNS lookup for `db` took ~5 s to fail).
 - **Gotcha:** restarting the api while db is stopped → the startup `migrate` fails → api never starts → browser gets 502. Start db first: `docker compose start db` (NORMAL PowerShell, project root).
+
+---
+
+## 15. Flight alerts (Phase 6)
+
+⚠️ **Demo user:** there is no login yet. Every request acts as `demo@example.test`. A teaching shortcut, **not security**: anyone who can open the app shares the same alerts. Phase 8 replaces `currentUserId()` in `server.ts` with a real login.
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `GET /api/alerts` | none | 200 `{ alerts: [...] }` | 500 |
+| `POST /api/alerts` | `{ origin, destination, departFrom, departTo, passengers?, maxPoints?, cabin? }` | **201** + the new alert | 400 field errors |
+| `PATCH /api/alerts/7` | any of those fields, and/or `active` | 200 + the alert now | 400, **404** |
+| `DELETE /api/alerts/7` | none | **204** (empty) | 404 |
+
+**Trace a PATCH yourself (where to look):**
+1. `frontend/src/Alerts.tsx`: the Pause button → `run(() => setAlertActive(a.id, !a.active))`.
+2. → `frontend/src/alertsApi.ts`, `send('PATCH', '/api/alerts/7', { active: false })`: `JSON.stringify` + header `Content-Type: application/json`.
+3. → Vite proxy → api: `express.json()` middleware puts `{ active: false }` in `req.body`.
+4. → `app.patch('/api/alerts/:id', ...)` in `backend/src/server.ts`: `parseAlertId` (bad → 404), `parseAlertInput(req.body, 'update')` (bad → 400).
+5. → `buildAlertUpdate` in `backend/src/alerts/alerts.ts`: `UPDATE flight_alerts SET active = $1, updated_at = now() WHERE id = $2 AND user_id = $3 RETURNING ...`.
+6. → 0 rows changed → 404; otherwise 200 + the row. A thrown error goes to the **error-handling middleware** at the bottom of `server.ts`.
+7. → back in `Alerts.tsx`: `reload()` fetches the list again, so the screen shows the database.
+
+- **The database checks too:** origin/destination are foreign keys to `airports(iata_code)`, so `XYZ` is refused by Postgres (error code `23503`) and the api turns it into 400 "is not a known airport code".
+- **`useEffect(() => { ... }, [])`** (React): runs once after the component first appears. That's where the alert list loads.
+- **Try it** (NORMAL PowerShell, anywhere): `Invoke-RestMethod http://localhost:3000/api/alerts`
+- **Create one:** `Invoke-RestMethod http://localhost:3000/api/alerts -Method Post -ContentType 'application/json' -Body '{"origin":"MNL","destination":"SIN","departFrom":"2027-01-05","departTo":"2027-01-10"}'`
+- **See the table** (psql): `docker compose exec db psql -U flights -d flights -c "SELECT * FROM flight_alerts;"`
