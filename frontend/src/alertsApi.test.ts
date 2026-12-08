@@ -59,6 +59,15 @@ test('500 or a proxy error page -> failed', () => {
   assert.equal(readAlertResponse(502, null).kind, 'failed');
 });
 
+test('401 (session expired or logged out elsewhere) -> failed, asking to log in again', () => {
+  const r = readAlertResponse(401, { message: 'Please log in' });
+  assert.equal(r.kind, 'failed');
+  if (r.kind === 'failed') assert.match(r.message, /log in again/);
+  const list = readAlertList(401, { message: 'Please log in' });
+  if (list.kind === 'failed') assert.match(list.message, /log in again/);
+  else assert.fail('401 list should be failed');
+});
+
 // ---------- readAlertList: GET /api/alerts ----------
 
 test('200 with an alerts array -> ok with the list; anything else -> failed', () => {

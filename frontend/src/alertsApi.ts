@@ -38,6 +38,7 @@ export type AlertOutcome =
 export type AlertListOutcome = { kind: 'ok'; alerts: Alert[] } | { kind: 'failed'; message: string };
 
 const GENERIC_FAILURE = 'Saving failed, please try again';
+const LOGGED_OUT = 'You are logged out. Please log in again (reload the page).';
 
 // "2" -> 2. Anything else is sent unchanged, so the API's validation answers it with a 400.
 const num = (s: string): number | string => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : s.trim());
@@ -69,6 +70,7 @@ export function readAlertResponse(status: number, body: unknown): AlertOutcome {
   if (status === 400 && typeof b.errors === 'object' && b.errors !== null) {
     return { kind: 'invalid', errors: b.errors as Record<string, string> };
   }
+  if (status === 401) return { kind: 'failed', message: LOGGED_OUT }; // session expired / logged out in another tab
   if (status === 404) return { kind: 'failed', message: 'This alert no longer exists. The list has been refreshed.' };
   return { kind: 'failed', message: typeof b.message === 'string' ? b.message : GENERIC_FAILURE };
 }
@@ -76,6 +78,7 @@ export function readAlertResponse(status: number, body: unknown): AlertOutcome {
 export function readAlertList(status: number, body: unknown): AlertListOutcome {
   const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
   if (status === 200 && Array.isArray(b.alerts)) return { kind: 'ok', alerts: b.alerts as Alert[] };
+  if (status === 401) return { kind: 'failed', message: LOGGED_OUT };
   return { kind: 'failed', message: 'Could not load your alerts, please try again' };
 }
 
