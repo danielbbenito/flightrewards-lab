@@ -6,8 +6,13 @@ const md = readFileSync(inPath, 'utf8').replace(/\r\n/g, '\n');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const inline = s => esc(s)
   .replace(/`([^`]+)`/g, (_, c) => `<code class="cp" title="Click to copy">${c}</code>`)
+  .replace(/\[([^\]]+)\]\((#[\w-]+)\)/g, '<a href="$2">$1</a>') // [§1](#1-the-big-picture) -> link
   .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+// Heading id, same rule as GitHub: "15. Flight alerts (Phase 6)" -> "15-flight-alerts-phase-6".
+// So [§15](#15-flight-alerts-phase-6) works in this HTML page and on GitHub.
+const slug = s => s.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-');
+const INDEX = '0-interview-quick-index-start-here';
 
 const lines = md.split('\n');
 let html = '', i = 0;
@@ -36,7 +41,11 @@ while (i < lines.length) {
     continue;
   }
   const h = l.match(/^(#{1,3}) (.*)/);
-  if (h) html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>\n`;
+  if (h) {
+    const id = slug(h[2]);
+    const back = h[1].length === 2 && id !== INDEX ? ` <a class="top" href="#${INDEX}">↑ index</a>` : '';
+    html += `<h${h[1].length} id="${id}">${inline(h[2])}${back}</h${h[1].length}>\n`;
+  }
   else if (l === '---') html += '<hr>\n';
   else if (l.trim()) html += `<p>${inline(l)}</p>\n`;
   i++;
@@ -59,6 +68,7 @@ const page = `<!doctype html>
   pre { background: #1e1e24; color: #f2f2f2; padding: .8rem 1rem; border-radius: 6px; overflow-x: auto; font: 14px Consolas, monospace; }
   .btn { position: absolute; top: .4rem; right: .4rem; font: 12px system-ui; padding: 2px 8px; cursor: pointer; }
   .tip { background: #fff8dc; border: 1px solid #eedc82; padding: .5rem .8rem; border-radius: 6px; }
+  a.top { font-size: 13px; font-weight: normal; margin-left: .5rem; }
   hr { border: 0; border-top: 1px solid #eee; margin: 1.5rem 0; }
   @media print { code { cursor: auto; } .btn, .tip { display: none; } }
 </style></head><body>

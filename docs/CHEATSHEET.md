@@ -1,7 +1,40 @@
 # FlightRewards Lab — Cheat Sheet
 
 Only things we've actually built or used. Grows as the project grows.
-Last updated: 2026-12-07 (Phase 6: alerts).
+Last updated: 2026-12-08 (Phase 8: login).
+
+---
+
+## 0. Interview quick index (start here)
+
+**How to read this sheet:** §1–8 = Docker and tools · §9–10 = React and database basics · §12–17 = one section per feature, in build order. In every section: **bold word** = a definition, **Trace** = which file a request passes through, in order, **Try it** = a command you can paste. Every section title has an "↑ index" link back here.
+
+**Jump to:** [1 Big picture](#1-the-big-picture) · [2 Words](#2-words) · [3 Addresses](#3-addresses-who-can-reach-what) · [4 Commands](#4-commands) · [5 Files](#5-files) · [6 Problems](#6-when-something-goes-wrong) · [7 Safety](#7-safety-rules) · [8 Names](#8-name-meanings) · [9 React](#9-the-frontend-react--vite) · [10 Database](#10-the-database-phase-2) · [11 Workflow](#11-workflow-how-we-work-with-claude) · [12 Search API](#12-flight-search-api-phase-3) · [13 Search screen](#13-search-screen-phase-4) · [14 Pagination](#14-pagination-and-reliability-phase-5) · [15 Alerts](#15-flight-alerts-phase-6) · [16 Tests](#16-tests-and-fresh-clone-check-phase-7) · [17 Login](#17-login-and-ownership-phase-8)
+
+**"Where would I look if they ask…"**
+
+| They ask about… | Go to | One-line answer to start with |
+|---|---|---|
+| How the app fits together | [§1](#1-the-big-picture) | Browser → React → `/api/...` → Express → SQL → Postgres, and back as JSON. |
+| Docker, containers, volumes | [§1](#1-the-big-picture), [§3](#3-addresses-who-can-reach-what), [§4](#4-commands) | Three services in `docker-compose.yml`; data lives on the `pgdata` volume. |
+| Something is broken | [§6](#6-when-something-goes-wrong) | `docker compose ps`, then `docker compose logs api`. |
+| Tables, keys, constraints | [§10](#10-the-database-phase-2) | Migrations in `backend/migrations/`, applied once each, in order. |
+| Search, validation, SQL injection | [§12](#12-flight-search-api-phase-3) | Validate → 400; values go in as `$1, $2…`, never pasted into SQL. |
+| React state, loading/error states | [§13](#13-search-screen-phase-4), [§14](#14-pagination-and-reliability-phase-5) | One `status` state decides what's drawn. |
+| Create/edit/delete, PATCH flow | [§15](#15-flight-alerts-phase-6) | Route → `parseAlertInput` → SQL `WHERE id AND user_id` → 0 rows = 404. |
+| Tests | [§16](#16-tests-and-fresh-clone-check-phase-7) | Unit = one function, no database; integration = real requests. |
+| Login, passwords, who owns what | [§17](#17-login-and-ownership-phase-8) | scrypt hash; session cookie; `requireUser`; `user_id = $n` in every alert query. |
+
+**Status codes in this app** (asked a lot):
+
+| Code | Means | Where it comes from |
+|---|---|---|
+| 200 / 201 / 204 | OK / created / done, nothing to send | the route |
+| 400 | your input is wrong (body shape, field value) | `parse…` functions, or a database constraint turned into a field error |
+| 401 | I don't know who you are (no or expired login) | `requireUser`, wrong password at login |
+| 404 | not found, **or not yours** (`… AND user_id = $n` matched 0 rows) | the route, after the SQL |
+| 409 | conflicts with what exists (email already registered) | register |
+| 500 | our bug or the database is down; details only in `docker compose logs api` | the error-handling middleware |
 
 ---
 
@@ -276,7 +309,7 @@ Since Phase 8 these need a login (see §17); without one → 401. (Phase 6 used 
 3. → Vite proxy → api: `express.json()` middleware puts `{ active: false }` in `req.body`.
 4. → `app.patch('/api/alerts/:id', ...)` in `backend/src/server.ts`: `parseAlertId` (bad → 404), `parseAlertInput(req.body, 'update')` (bad → 400).
 5. → `buildAlertUpdate` in `backend/src/alerts/alerts.ts`: `UPDATE flight_alerts SET active = $1, updated_at = now() WHERE id = $2 AND user_id = $3 RETURNING ...`.
-6. → 0 rows changed → 404; otherwise 200 + the row. A thrown error goes to the **error-handling middleware** at the bottom of `server.ts`.
+6. → 0 rows changed (`result.rowCount === 0`: no row had this id AND this user) → 404; otherwise 200 + the row. DELETE works the same way. A thrown error goes to the **error-handling middleware** at the bottom of `server.ts`.
 7. → back in `Alerts.tsx`: `reload()` fetches the list again, so the screen shows the database.
 
 - **The database checks too:** origin/destination are foreign keys to `airports(iata_code)`, so `XYZ` is refused by Postgres (error code `23503`) and the api turns it into 400 "is not a known airport code".
