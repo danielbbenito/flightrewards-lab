@@ -68,6 +68,38 @@ test('GET /api/flights: bad input -> 400 with one error per field', async () => 
   assert.ok(body.errors.date, 'February 30th does not exist');
 });
 
+// ---------- Partner airline (fake, Phase 10): our api calls another service ----------
+// Flight 1 always exists: the seed restarts ids at 1. ?simulate= makes the fake partner misbehave.
+
+test('partner: normal -> 200 with fares in OUR format', async () => {
+  const { status, body } = await call('GET', '/api/flights/1/partner-availability');
+  assert.equal(status, 200);
+  assert.equal(body.flightId, 1);
+  assert.ok(body.fares.length > 0);
+  assert.deepEqual(Object.keys(body.fares[0]).sort(), ['cabin', 'pointsRequired', 'seatsAvailable']);
+  assert.equal(body.skipped, 0);
+});
+
+test('partner: some nonsense fares -> 200, nonsense skipped and counted', async () => {
+  const { status, body } = await call('GET', '/api/flights/1/partner-availability?simulate=bad');
+  assert.equal(status, 200);
+  assert.equal(body.skipped, 2);
+  assert.ok(body.fares.every((f: { cabin: string }) => ['economy', 'business'].includes(f.cabin)));
+});
+
+test('partner: down -> 502; too slow -> 504; both with a safe message', async () => {
+  const down = await call('GET', '/api/flights/1/partner-availability?simulate=error');
+  assert.equal(down.status, 502);
+  const slow = await call('GET', '/api/flights/1/partner-availability?simulate=slow');
+  assert.equal(slow.status, 504);
+  for (const r of [down, slow]) assert.deepEqual(Object.keys(r.body), ['message'], 'no internal detail leaks');
+});
+
+test('partner: unknown flight -> 404; unknown simulate value -> 400', async () => {
+  assert.equal((await call('GET', '/api/flights/999999/partner-availability')).status, 404);
+  assert.equal((await call('GET', '/api/flights/1/partner-availability?simulate=explode')).status, 400);
+});
+
 // ---------- Auth ----------
 
 test('alerts without a login cookie -> 401 (every route)', async () => {
