@@ -1,8 +1,10 @@
 // The whole UI for now: a flight search form and what came back.
 // Network logic lives in searchApi.ts; this file is only "what to draw, and when".
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { searchFlights, type SearchForm, type SearchOutcome } from './searchApi.ts';
 import { Alerts } from './Alerts.tsx';
+import { Login } from './Login.tsx';
+import { getMe, logout, type MeOutcome } from './authApi.ts';
 
 // Exactly one of these at a time decides the screen (like an AI state machine: one state, one behaviour).
 type Status = { kind: 'idle' } | { kind: 'loading' } | SearchOutcome;
@@ -23,6 +25,15 @@ export function App() {
   // useRef: a value that survives redraws but does NOT cause one when it changes (unlike state).
   // It numbers our requests; only the newest one may update the screen.
   const latestRequest = useRef(0);
+
+  // Who is logged in? Asked once when the page opens: the cookie may still hold a login from before.
+  const [auth, setAuth] = useState<MeOutcome | { kind: 'checking' }>({ kind: 'checking' });
+  useEffect(() => { getMe().then(setAuth); }, []);
+
+  async function onLogout() {
+    await logout();          // the API deletes the session and tells the browser to drop the cookie
+    setAuth({ kind: 'out' });
+  }
 
   // Controlled inputs: each input SHOWS form[name] and every keystroke writes back to form[name].
   // `{ ...form, [name]: value }` makes a NEW object (copy + one change); React notices new objects, not edits.
@@ -125,7 +136,19 @@ export function App() {
         )}
       </section>
 
-      <Alerts />
+      {/* Alerts are private: only drawn when logged in. Search above stays public. */}
+      <section style={{ marginTop: '2.5rem', borderTop: '1px solid #ccc', paddingTop: '1rem' }}>
+        <h2>Flight alerts</h2>
+        {auth.kind === 'checking' && <p>Checking login…</p>}
+        {auth.kind === 'failed' && <p style={{ color: 'crimson' }}>❌ {auth.message}</p>}
+        {auth.kind === 'out' && <Login onLoggedIn={(user) => setAuth({ kind: 'in', user })} />}
+        {auth.kind === 'in' && (
+          <>
+            <p>Logged in as <strong>{auth.user.email}</strong> <button onClick={onLogout}>Log out</button></p>
+            <Alerts />
+          </>
+        )}
+      </section>
     </main>
   );
 }

@@ -1,4 +1,4 @@
-// Flight alerts: a form that creates OR edits, and the list with Pause/Resume, Edit, Delete.
+// Flight alerts of the logged-in user: a form that creates OR edits, and the list with Pause/Resume, Edit, Delete.
 // After every change we fetch the list again, so the screen always shows what the database holds.
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
@@ -64,12 +64,9 @@ export function Alerts() {
     fieldErrors[name] && <span style={{ color: 'crimson' }}> {name} {fieldErrors[name]}</span>;
 
   return (
-    <section style={{ marginTop: '2.5rem', borderTop: '1px solid #ccc', paddingTop: '1rem' }}>
-      <h2>Flight alerts</h2>
-      {/* DEMO USER: say so on screen. There is no login yet; this is not security. */}
-      <p style={{ background: '#fff4d6', padding: '0.5rem' }}>
-        Demo user: no login yet. Everyone using this app shares these alerts (a teaching shortcut, not security).
-      </p>
+    <div>
+      {/* Drawn by App only when logged in; the API also refuses alert requests without a login (401). */}
+      <p style={{ color: '#666' }}>Your alerts: only your account can see or change them.</p>
 
       <form onSubmit={onSubmit} noValidate style={{ display: 'grid', gap: '0.5rem', maxWidth: 420 }}>
         <label>From <input value={form.origin} onChange={update('origin')} />{errorFor('origin')}</label>
@@ -133,6 +130,6 @@ export function Alerts() {
           </table>
         )}
       </div>
-    </section>
+    </div>
   );
 }

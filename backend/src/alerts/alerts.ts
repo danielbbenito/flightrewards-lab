@@ -6,10 +6,8 @@
 //   dbErrorToFieldErrors: a Postgres refusal that is the caller's fault -> field errors (-> 400)
 import { CABINS, isRealDate } from '../flights/search.ts'; // our code
 
-// DEMO USER (see migration 002). Every alert query is limited to ONE user's id; until Phase 8
-// that id is always the demo user's (server.ts looks it up). Teaching shortcut, not security:
-// there is no login at all yet.
-export const DEMO_USER_SQL = `SELECT id FROM users WHERE email = 'demo@example.test'`;
+// Ownership: every alert query is limited to ONE user's id, the logged-in user's (server.ts gets it
+// from the session cookie). There is deliberately no user id in the API's fields below.
 
 // API field name -> database column. Also the allow-list: only these names can reach SQL.
 const COLUMNS = {

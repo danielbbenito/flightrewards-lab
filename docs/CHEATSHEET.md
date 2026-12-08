@@ -261,7 +261,7 @@ Try it: SIN→LHR on 2027-02-27 → "6 flights found · page 1 of 2" → Next.
 
 ## 15. Flight alerts (Phase 6)
 
-⚠️ **Demo user:** there is no login yet. Every request acts as `demo@example.test`. A teaching shortcut, **not security**: anyone who can open the app shares the same alerts. Phase 8 replaces `currentUserId()` in `server.ts` with a real login.
+Since Phase 8 these need a login (see §17); without one → 401. (Phase 6 used a demo user instead: that row still exists, without a password.)
 
 | Request | Body | Success | Errors |
 |---|---|---|---|
@@ -281,8 +281,7 @@ Try it: SIN→LHR on 2027-02-27 → "6 flights found · page 1 of 2" → Next.
 
 - **The database checks too:** origin/destination are foreign keys to `airports(iata_code)`, so `XYZ` is refused by Postgres (error code `23503`) and the api turns it into 400 "is not a known airport code".
 - **`useEffect(() => { ... }, [])`** (React): runs once after the component first appears. That's where the alert list loads.
-- **Try it** (NORMAL PowerShell, anywhere): `Invoke-RestMethod http://localhost:3000/api/alerts`
-- **Create one:** `Invoke-RestMethod http://localhost:3000/api/alerts -Method Post -ContentType 'application/json' -Body '{"origin":"MNL","destination":"SIN","departFrom":"2027-01-05","departTo":"2027-01-10"}'`
+- **Try it:** needs a login cookie now; see §17 for `-WebSession`.
 - **See the table** (psql): `docker compose exec db psql -U flights -d flights -c "SELECT * FROM flight_alerts;"`
 
 ## 16. Tests and fresh-clone check (Phase 7)
@@ -296,3 +295,22 @@ Try it: SIN→LHR on 2027-02-27 → "6 flights found · page 1 of 2" → Next.
 - Unit tests fail → the logic is wrong. Integration tests fail but unit tests pass → look at the wiring: the route, the SQL, the database, or Docker isn't up.
 - **Fresh-clone check:** clone the repo into a new folder and follow README.md literally. It proves "works from scratch", not just "works on my machine": it found a seed bug (TRUNCATE refused on a fresh database) that our long-lived database had hidden.
 - **TRUNCATE vs DELETE** (Postgres): TRUNCATE empties a whole table at once and is refused if *any* foreign key points at the table. DELETE removes rows one by one and is refused only if a row is actually still referenced.
+
+## 17. Login and ownership (Phase 8)
+
+- **Authentication** = *who* sent this request? (the session cookie). **Authorization** = *what* may they touch? (`AND user_id = $n` in every alert query). 401 = "I don't know who you are"; 404 for someone else's alert = "not yours, so for you it doesn't exist".
+- **Password hash** (Node `crypto.scrypt`): a one-way, deliberately slow scramble. We store `scrypt$<salt>$<hash>`, never the password. Login re-hashes the attempt with the same salt and compares. **Salt** = random bytes per user, so equal passwords get different hashes. Unity comparison: like checking a save file's checksum: you can verify it, but you can't rebuild the file from it.
+- **Session** = a row in `sessions` ("this token is user 7 until expires_at"). The browser keeps the token in the `sid` cookie and sends it on every request; `requireUser` (middleware in `server.ts`) looks it up. The table stores only the token's SHA-256, so a leaked table can't log anyone in. Logout deletes the row → the cookie is dead even if kept.
+- **Cookie flags:** `HttpOnly` = page JavaScript can't read it (`document.cookie` is `""`); `SameSite=Lax` = not sent on POSTs from other sites (CSRF); `Secure` = HTTPS only (off here: dev is http).
+- **Same 401 message** for wrong password and unknown email: the login form doesn't reveal who has an account.
+- **Middleware as a guard:** `app.use('/api/alerts', requireUser)` = every alert route runs it first. It either calls `next()` (continue) or answers 401 and stops. `res.locals` = data for this request only.
+
+**Try it** (NORMAL PowerShell, anywhere). `-WebSession` keeps cookies between calls, like a browser:
+```powershell
+$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+Invoke-RestMethod http://localhost:3000/api/auth/register -Method Post -ContentType 'application/json' -Body '{"email":"me@example.test","password":"practice-pass"}' -WebSession $s
+Invoke-RestMethod http://localhost:3000/api/alerts -WebSession $s
+```
+(If that email exists already, use `/api/auth/login` with the same body.) Without `-WebSession $s` → 401.
+
+**See it in the database** (psql): `docker compose exec db psql -U flights -d flights -c "SELECT id, email, left(password_hash, 20) FROM users;"`

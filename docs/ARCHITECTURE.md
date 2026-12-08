@@ -1,6 +1,6 @@
 # Architecture — Reward Flight Search & Alert Manager
 
-> Status (2026-12-08): Phases 1–7 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights` with pagination, React search form + paged results, alert CRUD for a demo user, integration tests, README; Tier A complete). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
+> Status (2026-12-08): Phases 1–8 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights` with pagination, React search form + paged results, alert CRUD, integration tests, README; Tier A complete; Phase 8: accounts, cookie sessions, per-user alerts). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
 
 ## Level 0 — one sentence
 
@@ -44,17 +44,20 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 **1.3 Render and stay in sync**
 - 1.3.1 Built: results render with `.map()` into a table. The API doesn't send an id, so the `key` is `flightNumber-departsAt-cabin` (unique per row).
 - 1.3.2 Sort and page controls change state, which triggers a new request; the *server* sorts and pages.
-- 1.3.3 Built (`frontend/src/Alerts.tsx`): after an alert is created/edited/paused/deleted (or a 404 says it's gone), the list is fetched again with `GET /api/alerts`, so the screen shows what the database holds, not what the form assumed. The list first loads in `useEffect(…, [])`. One form serves create and edit (`editingId` null = create). Buttons are disabled while a request runs; Delete asks `window.confirm` first. A visible banner says it's the demo user.
+- 1.3.3 Built (`frontend/src/Alerts.tsx`): after an alert is created/edited/paused/deleted (or a 404 says it's gone), the list is fetched again with `GET /api/alerts`, so the screen shows what the database holds, not what the form assumed. The list first loads in `useEffect(…, [])`. One form serves create and edit (`editingId` null = create). Buttons are disabled while a request runs; Delete asks `window.confirm` first.
+- 1.3.4 Built (Phase 8): `App.tsx` asks `GET /api/auth/me` once on load (`auth` state: `checking | out | in | failed`). Logged out → `Login.tsx` (one form, "Log in" and "Create account" buttons; `SubmitEvent.submitter` tells which). Logged in → email + Log out + `<Alerts />`. The cookie is HttpOnly: the browser stores and sends it; our JS never reads it. A 401 from an alert request shows "Please log in again".
 
 **2.1 Routing**
 - 2.1.1 Built: `server.ts` creates the Express app, registers `express.json()` (middleware: parses JSON bodies into `req.body`), the routes, then the error-handling middleware (4 parameters, registered last), then listens on `PORT`.
-- 2.1.2 Built routes: `GET /api/health`, `GET /api/flights`, `GET /api/alerts`, `POST /api/alerts` (201), `PATCH /api/alerts/:id` (200), `DELETE /api/alerts/:id` (204). Unknown or other-user id → 404. *Planned:* `/api/airports`; a router per resource once `server.ts` gets too long.
+- 2.1.2 Built routes: `GET /api/health`, `GET /api/flights`, `POST /api/auth/register` (201 / 409), `POST /api/auth/login` (200 / 401), `POST /api/auth/logout` (204), `GET /api/auth/me` (200 / 401), `GET /api/alerts`, `POST /api/alerts` (201), `PATCH /api/alerts/:id` (200), `DELETE /api/alerts/:id` (204). Unknown or other-user id → 404. *Planned:* `/api/airports`; a router per resource once `server.ts` gets too long.
 - 2.1.3 Handlers read `req.params` (`:id`), `req.query` (always strings), `req.body` (real JSON types), call pure helpers, run SQL and reply with `res.status(…).json(…)`.
 
 **2.2 Validation and rules**
 - 2.2.1 Built for search: `parseSearchQuery` (`backend/src/flights/search.ts`) converts and checks the query string (3-letter codes, real dates, integer ranges, allowed cabin/sort values, repeated params rejected) → 400 `{ errors: { field: message } }`. `page` 1–10000 (default 1), `pageSize` 1–50 (default 10; the cap stops one request asking for everything).
 - 2.2.2 Built for alerts: `parseAlertInput(body, 'create'|'update')` (`backend/src/alerts/alerts.ts`): unknown fields rejected; codes, real dates, integer ranges (JSON numbers, not strings), cabin allow-list, `active` boolean; origin ≠ destination and from ≤ to when both are sent; create fills defaults, update returns only the sent fields (empty → 400). The database re-checks with named constraints (FK to `airports(iata_code)`, CHECKs); `dbErrorToFieldErrors` turns those refusals (codes 23503, 23514) into 400 field errors, e.g. a PATCH that sends only `departTo`. Duplicate-alert prevention comes later.
-- 2.2.3 **Demo user (teaching shortcut, not security):** a real `users` row (`demo@example.test`, inserted by migration 002). `currentUserId()` in `server.ts` always returns its id; every alert query filters `user_id = $n`. Phase 8 replaces only `currentUserId()` with the logged-in user.
+- 2.2.3 **Authentication (Phase 8, `backend/src/auth/auth.ts` + routes in `server.ts`):** `parseCredentials` (email lowercased, password 8–200 chars, not trimmed). Passwords stored as `scrypt$salt$hash` (Node `crypto.scrypt`, 16-byte random salt, checked with `timingSafeEqual`). Login = a new `sessions` row (SHA-256 of a 32-byte random token, `expires_at` = now + 7 days) and an `sid` cookie (`HttpOnly`, `SameSite=Lax`, `Path=/`, no `Secure` because dev is http). Wrong password, unknown email and no password (old demo user) all get the same 401 message. Logout deletes the row. Register uses `INSERT … ON CONFLICT (email) DO NOTHING RETURNING` → no row = 409.
+- 2.2.4 **Authorization / ownership:** `app.use('/api/alerts', requireUser)` runs before every alert route: it hashes the cookie's token, finds an unexpired session (JOIN users), puts the user in `res.locals.user`, or answers 401. `currentUserId(res)` reads it; every alert query has `user_id = $n`, and the API has no user-id field, so another user's alert id → 404. Integration test proves B can't list/PATCH/DELETE A's alert. The Phase 6 demo user remains (row + alerts) with `password_hash` NULL: nobody can log in as it.
+- 2.2.5 Not built (known gaps): login rate limiting, `Secure` cookie (HTTPS), deleting expired session rows, password reset, account deletion.
 
 **2.3 Database access**
 - 2.3.1 One shared `pg.Pool`, configured from the `DATABASE_URL` environment variable.
@@ -64,7 +67,7 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - 2.3.4 Built: `buildAlertUpdate` puts only the sent fields in `SET`, column names from the `COLUMNS` allow-list, values as placeholders, `WHERE id = $n AND user_id = $n`, `RETURNING` the row. Dates are selected as `::text` so `'2027-01-05'` isn't turned into a JS Date at local midnight.
 
 **3.1 Schema**
-- 3.1.1 Built: `airports`, `airlines`, `flights` (the schedule), `flight_availability` (seats + points per flight per cabin; split because one flight has several cabins and availability changes often). Built (migration 002): `users` (no password until Phase 8) and `flight_alerts` (user FK `ON DELETE CASCADE`, origin/destination FK → `airports(iata_code)`, date range, passengers, optional max points/cabin, `active`, index on `user_id`).
+- 3.1.1 Built: `airports`, `airlines`, `flights` (the schedule), `flight_availability` (seats + points per flight per cabin; split because one flight has several cabins and availability changes often). Built (migration 002): `users` and `flight_alerts` (user FK `ON DELETE CASCADE`, origin/destination FK → `airports(iata_code)`, date range, passengers, optional max points/cabin, `active`, index on `user_id`). Migration 003: `users.password_hash` (NULL = can't log in) and `sessions` (`token_hash` PK, `user_id` FK `ON DELETE CASCADE`, `expires_at`).
 - 3.1.2 Constraints: primary keys, foreign keys with deliberate `ON DELETE` behaviour, `UNIQUE` (IATA code; airline + flight number + departure), `CHECK` (seats ≥ 0, points > 0, origin <> destination).
 - 3.1.3 Migrations are numbered `.sql` files applied in order and recorded in a `schema_migrations` table, so each runs once.
 
@@ -109,6 +112,7 @@ flightrewards-lab/
 │   │   ├── server.ts         # entry: middleware, routes (health, flights, alerts), error handler   [built]
 │   │   ├── flights/search.ts # search validation + SQL builder; search.test.ts next to it   [built]
 │   │   ├── alerts/alerts.ts  # alert validation + SQL builders + DB-error mapping; alerts.test.ts   [built]
+│   │   ├── auth/auth.ts      # credentials check, scrypt hashing, session tokens, readCookie; auth.test.ts   [built]
 │   │   ├── app.ts            # builds the Express app (importable by tests without listening)
 │   │   ├── db/pool.ts        # the shared pg Pool (2 s connection timeout)
 │   │   ├── db/migrate.ts     # applies migrations in order
@@ -125,6 +129,8 @@ flightrewards-lab/
         ├── searchApi.ts      # fetch /api/flights + pure helpers; searchApi.test.ts next to it   [built]
         ├── Alerts.tsx        # alert form + list (create/edit/pause/delete)   [built]
         ├── alertsApi.ts      # fetch /api/alerts + pure helpers; alertsApi.test.ts   [built]
+        ├── Login.tsx         # log in / create account form   [built]
+        ├── authApi.ts        # fetch /api/auth/* + pure helpers; authApi.test.ts   [built]
         └── components/       # only if files get too big to read
 ```
 
@@ -136,4 +142,5 @@ Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A
 - **Images:** `node:26-alpine`, `postgres:18`.
 - **Flights vs availability:** split (see 3.1.1).
 - **Test runner:** Node's built-in `node --test` (`npm test` in backend/ and frontend/), no extra dependency. Frontend tests cover the pure logic in `searchApi.ts`; the screen is checked in the browser (component tests would need Vitest + Testing Library: not added). It finds `*.test.ts` files itself. Unit tests sit next to the code they test. Integration tests (`backend/integration/*.integration.ts`, `npm run test:integration`) send real requests to the running stack; the different name keeps them out of `npm test`, which must work without a database.
-- **Still flat after Phase 6:** routes in `server.ts`, logic in `flights/search.ts` and `alerts/alerts.ts`. The planned `routes/`/`services/` split waits until `server.ts` is hard to read; Phase 8 (auth) is the likely point.
+- **Still flat after Phase 8:** routes in `server.ts` (~230 lines), logic in `flights/search.ts`, `alerts/alerts.ts`, `auth/auth.ts`. The planned `routes/`/`services/` split waits until `server.ts` is hard to read.
+- **Auth = server-side sessions + HttpOnly cookie, no new dependency** (Phase 8): `crypto.scrypt` instead of bcrypt, `res.cookie` (Express) + our own `readCookie` instead of `cookie-parser`. Chosen over JWT: logout really ends the session (row deleted), and the page's JS never holds the token. Same origin through the Vite proxy, so no CORS setup.

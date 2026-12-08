@@ -2,32 +2,56 @@
 // Unit tests (src/**/*.test.ts) check one function alone; these check the whole path:
 //   fetch -> Express route -> validation -> SQL -> Postgres -> JSON response.
 // Needs `docker compose up -d` first. Run from backend/: npm run test:integration
-// Every alert a test creates is deleted again at the end, so the demo user's list is left as it was.
-import { test, after } from 'node:test';  // Node built-in
-import assert from 'node:assert/strict';  // Node built-in
+//
+// Two fixed TEST users (fictional, only for these tests): registered on the first run, logged in
+// on every later run, so the database doesn't fill up with test accounts. Every alert a test
+// creates is deleted again at the end.
+import { test, before, after } from 'node:test';  // Node built-in
+import assert from 'node:assert/strict';          // Node built-in
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
-const created: number[] = []; // ids to clean up
+const PASSWORD = 'integration-test-pass';  // test-only password for the two test users below
+const USER_A = 'itest-a@example.test';
+const USER_B = 'itest-b@example.test';
+let cookieA = '';                    // "sid=..." for user A, set in before()
+let cookieB = '';
+const created: number[] = [];        // user A's alert ids to clean up
 
-// Small helper: send a request with an optional JSON body, return status + parsed body.
-async function call(method: string, path: string, body?: unknown) {
+// Send a request with an optional JSON body and an optional login cookie.
+// Returns status, parsed body, and the "sid=..." part of any Set-Cookie header.
+async function call(method: string, path: string, body?: unknown, cookie?: string) {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (cookie) headers.Cookie = cookie; // a browser does this by itself; fetch in Node doesn't
   const res = await fetch(API + path, {
-    method,
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text(); // 204 has no body at all
-  return { status: res.status, body: text ? JSON.parse(text) : null };
+  const setCookie = res.headers.getSetCookie().find((c) => c.startsWith('sid=')) ?? '';
+  return { status: res.status, body: text ? JSON.parse(text) : null, cookie: setCookie.split(';')[0] };
+}
+
+// Register the test user; if it already exists (409, from an earlier run), log in instead.
+async function loginAs(email: string): Promise<string> {
+  const reg = await call('POST', '/api/auth/register', { email, password: PASSWORD });
+  const res = reg.status === 409 ? await call('POST', '/api/auth/login', { email, password: PASSWORD }) : reg;
+  assert.ok(res.status === 200 || res.status === 201, `could not log in as ${email}: ${res.status}`);
+  return res.cookie;
 }
 
 // A valid alert body; tests copy it and change one thing.
 const alert = { origin: 'MNL', destination: 'SIN', departFrom: '2027-01-05', departTo: '2027-01-10' };
 
-after(async () => {
-  for (const id of created) await call('DELETE', `/api/alerts/${id}`);
+before(async () => {
+  cookieA = await loginAs(USER_A);
+  cookieB = await loginAs(USER_B);
 });
 
-// ---------- Search ----------
+after(async () => {
+  for (const id of created) await call('DELETE', `/api/alerts/${id}`, undefined, cookieA);
+});
+
+// ---------- Search (public: no login needed) ----------
 
 test('GET /api/flights: seeded route -> 200 with results and paging numbers', async () => {
   const { status, body } = await call('GET', '/api/flights?origin=MNL&destination=SIN&date=2027-01-05');
@@ -44,50 +68,111 @@ test('GET /api/flights: bad input -> 400 with one error per field', async () => 
   assert.ok(body.errors.date, 'February 30th does not exist');
 });
 
-// ---------- Alerts: one alert through its whole life ----------
+// ---------- Auth ----------
+
+test('alerts without a login cookie -> 401 (every route)', async () => {
+  assert.equal((await call('GET', '/api/alerts')).status, 401);
+  assert.equal((await call('POST', '/api/alerts', alert)).status, 401);
+  assert.equal((await call('PATCH', '/api/alerts/1', { active: false })).status, 401);
+  assert.equal((await call('DELETE', '/api/alerts/1')).status, 401);
+  assert.equal((await call('GET', '/api/alerts', undefined, 'sid=made-up-token')).status, 401);
+});
+
+test('register: bad input -> 400 per field; an email already registered -> 409', async () => {
+  const bad = await call('POST', '/api/auth/register', { email: 'nope', password: 'short' });
+  assert.equal(bad.status, 400);
+  assert.ok(bad.body.errors.email && bad.body.errors.password);
+
+  const again = await call('POST', '/api/auth/register', { email: USER_A.toUpperCase(), password: PASSWORD });
+  assert.equal(again.status, 409, 'same email in other letter case is the same account');
+  assert.ok(again.body.errors.email);
+});
+
+test('login: wrong password and unknown email get the SAME 401 message', async () => {
+  const wrong = await call('POST', '/api/auth/login', { email: USER_A, password: 'not-the-password' });
+  const unknown = await call('POST', '/api/auth/login', { email: 'nobody@example.test', password: PASSWORD });
+  assert.equal(wrong.status, 401);
+  assert.equal(unknown.status, 401);
+  assert.equal(wrong.body.message, unknown.body.message, 'no hint about which emails have accounts');
+  assert.equal(wrong.cookie, '', 'no session cookie on failure');
+});
+
+test('me -> who is logged in; logout ends THAT session only', async () => {
+  const me = await call('GET', '/api/auth/me', undefined, cookieA);
+  assert.equal(me.status, 200);
+  assert.equal(me.body.email, USER_A);
+  assert.equal(me.body.passwordHash, undefined, 'the hash never leaves the server');
+
+  // A second login = a second session (like a second device). Log that one out.
+  const second = await call('POST', '/api/auth/login', { email: USER_A, password: PASSWORD });
+  assert.equal((await call('GET', '/api/auth/me', undefined, second.cookie)).status, 200);
+  assert.equal((await call('POST', '/api/auth/logout', undefined, second.cookie)).status, 204);
+  assert.equal((await call('GET', '/api/auth/me', undefined, second.cookie)).status, 401, 'old cookie is dead');
+  assert.equal((await call('GET', '/api/auth/me', undefined, cookieA)).status, 200, 'first session still works');
+});
+
+// ---------- Ownership: B must never touch A's alerts ----------
+
+test("user B can't see, change or delete user A's alert (404, as if it didn't exist)", async () => {
+  const made = await call('POST', '/api/alerts', alert, cookieA);
+  assert.equal(made.status, 201);
+  const id: number = made.body.id;
+  created.push(id);
+
+  const listB = await call('GET', '/api/alerts', undefined, cookieB);
+  assert.ok(!listB.body.alerts.some((a: { id: number }) => a.id === id), "not in B's list");
+  assert.equal((await call('PATCH', `/api/alerts/${id}`, { active: false }, cookieB)).status, 404);
+  assert.equal((await call('DELETE', `/api/alerts/${id}`, undefined, cookieB)).status, 404);
+
+  const listA = await call('GET', '/api/alerts', undefined, cookieA);
+  const mine = listA.body.alerts.find((a: { id: number }) => a.id === id);
+  assert.equal(mine.active, true, "B's PATCH changed nothing");
+});
+
+// ---------- Alerts: one alert through its whole life (as user A) ----------
 
 test('alert lifecycle: POST 201 -> listed -> PATCH 200 -> DELETE 204 -> DELETE again 404', async () => {
-  const made = await call('POST', '/api/alerts', alert);
+  const made = await call('POST', '/api/alerts', alert, cookieA);
   assert.equal(made.status, 201);
   const id: number = made.body.id;
   created.push(id);
   assert.equal(made.body.active, true); // default filled in by the API
 
-  const list = await call('GET', '/api/alerts');
+  const list = await call('GET', '/api/alerts', undefined, cookieA);
   assert.ok(list.body.alerts.some((a: { id: number }) => a.id === id), 'new alert is in the list');
 
-  const patched = await call('PATCH', `/api/alerts/${id}`, { active: false, maxPoints: 30000 });
+  const patched = await call('PATCH', `/api/alerts/${id}`, { active: false, maxPoints: 30000 }, cookieA);
   assert.equal(patched.status, 200);
   assert.equal(patched.body.active, false);
   assert.equal(patched.body.maxPoints, 30000);
 
-  assert.equal((await call('DELETE', `/api/alerts/${id}`)).status, 204);
-  assert.equal((await call('DELETE', `/api/alerts/${id}`)).status, 404);
+  assert.equal((await call('DELETE', `/api/alerts/${id}`, undefined, cookieA)).status, 204);
+  assert.equal((await call('DELETE', `/api/alerts/${id}`, undefined, cookieA)).status, 404);
 });
 
 test('POST /api/alerts: unknown airport -> 400 from the foreign key, not a 500', async () => {
-  const { status, body } = await call('POST', '/api/alerts', { ...alert, origin: 'XYZ' });
+  const { status, body } = await call('POST', '/api/alerts', { ...alert, origin: 'XYZ' }, cookieA);
   assert.equal(status, 400);
   assert.equal(body.errors.origin, 'is not a known airport code');
 });
 
 test('POST /api/alerts: body that is not valid JSON -> 400', async () => {
   const res = await fetch(API + '/api/alerts', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{not json',
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookieA }, body: '{not json',
   });
   assert.equal(res.status, 400);
 });
 
 test('PATCH /api/alerts/abc -> 404 (not a valid id)', async () => {
-  assert.equal((await call('PATCH', '/api/alerts/abc', { active: false })).status, 404);
+  assert.equal((await call('PATCH', '/api/alerts/abc', { active: false }, cookieA)).status, 404);
 });
 
 test('GET /api/alerts: a paused alert is listed after an active one', async () => {
-  const active = await call('POST', '/api/alerts', alert);
-  const paused = await call('POST', '/api/alerts', { ...alert, active: false }); // created second = newer
+  const active = await call('POST', '/api/alerts', alert, cookieA);
+  const paused = await call('POST', '/api/alerts', { ...alert, active: false }, cookieA); // created second = newer
   created.push(active.body.id, paused.body.id); // cleaned up by after()
 
-  const list = await call('GET', '/api/alerts');
+  const list = await call('GET', '/api/alerts', undefined, cookieA);
   const ids = list.body.alerts.map((a: { id: number }) => a.id); // e.g. [14, 12, 15, ...]
 
   // indexOf(x) = the position of x in the array (JS). Smaller position = higher in the list.
