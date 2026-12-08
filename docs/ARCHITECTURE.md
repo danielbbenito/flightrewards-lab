@@ -88,6 +88,9 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 | `db` | official `postgres:18` image | `db:5432` | not published, on purpose; use `docker compose exec db psql -U flights -d flights` |
 | `api` | built from `backend/Dockerfile` | `api:3000` | `localhost:3000` |
 | `web` | built from `frontend/Dockerfile` (Vite dev server) | `web:5173` | `localhost:5173` ← open this in the browser |
+| `partner` | same image as `api`, `command:` runs `src/partner/server.ts` (FAKE partner airline, Phase 10) | `partner:4000` | not published: only `api` calls it |
+
+- `api` calls `partner` through `partner/client.ts`: 2 s timeout, up to 2 retries (200 ms, 400 ms) on 5xx or connection errors only; no retry on 4xx, timeouts or broken JSON. Every fare is checked and translated (`transformPartnerResponse`); bad fares are skipped and counted. `api` has no `depends_on: partner`, on purpose: search and alerts must work when the partner is down.
 
 - `api` connects to `postgres://…@db:5432/…`. `db` is a Compose service name; Docker's internal DNS resolves it. Inside the `api` container, `localhost` means the `api` container itself, not your PC and not the database.
 - The browser runs on Windows, outside the Docker network, so it can't resolve `api`. It calls `localhost:5173/api/...`, and the Vite dev server (inside the network) proxies that to `http://api:3000`.
@@ -100,7 +103,7 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 
 ```
 flightrewards-lab/
-├── docker-compose.yml        # the three services, network, volume
+├── docker-compose.yml        # the four services, network, volume
 ├── .env.example              # variable names + safe sample values (committed)
 ├── README.md
 ├── docs/
@@ -113,6 +116,8 @@ flightrewards-lab/
 │   │   ├── flights/search.ts # search validation + SQL builder; search.test.ts next to it   [built]
 │   │   ├── alerts/alerts.ts  # alert validation + SQL builders + DB-error mapping; alerts.test.ts   [built]
 │   │   ├── auth/auth.ts      # credentials check, scrypt hashing, session tokens, readCookie; auth.test.ts   [built]
+│   │   ├── partner/server.ts # FAKE partner airline (own container), can be slow/broken on request   [built]
+│   │   ├── partner/client.ts # fetchPartner (timeout + retries) + transformPartnerResponse; client.test.ts   [built]
 │   │   ├── app.ts            # builds the Express app (importable by tests without listening)
 │   │   ├── db/pool.ts        # the shared pg Pool (2 s connection timeout)
 │   │   ├── db/migrate.ts     # applies migrations in order
@@ -143,4 +148,5 @@ Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A
 - **Flights vs availability:** split (see 3.1.1).
 - **Test runner:** Node's built-in `node --test` (`npm test` in backend/ and frontend/), no extra dependency. Frontend tests cover the pure logic in `searchApi.ts`; the screen is checked in the browser (component tests would need Vitest + Testing Library: not added). It finds `*.test.ts` files itself. Unit tests sit next to the code they test. Integration tests (`backend/integration/*.integration.ts`, `npm run test:integration`) send real requests to the running stack; the different name keeps them out of `npm test`, which must work without a database.
 - **Still flat after Phase 8:** routes in `server.ts` (~230 lines), logic in `flights/search.ts`, `alerts/alerts.ts`, `auth/auth.ts`. The planned `routes/`/`services/` split waits until `server.ts` is hard to read.
+- **Partner API = read-through, no storage** (Phase 10): asked live on every request; nothing saved, so no duplicate handling yet. Timeout → 504, any other partner failure or unusable answer → 502. No new dependency (Node's `fetch` + `AbortSignal.timeout`). A stopped partner container shows up as a **timeout** (504), not a refused connection: Docker's DNS lookup of the missing name hangs ~5 s (`EAI_AGAIN`), longer than our 2 s limit.
 - **Auth = server-side sessions + HttpOnly cookie, no new dependency** (Phase 8): `crypto.scrypt` instead of bcrypt, `res.cookie` (Express) + our own `readCookie` instead of `cookie-parser`. Chosen over JWT: logout really ends the session (row deleted), and the page's JS never holds the token. Same origin through the Vite proxy, so no CORS setup.

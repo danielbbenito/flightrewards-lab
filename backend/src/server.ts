@@ -10,6 +10,11 @@ import {
   parseCredentials, hashPassword, verifyPassword, newSessionToken, hashToken, readCookie,
   SESSION_COOKIE, SESSION_DAYS,
 } from './auth/auth.ts'; // our own code
+import { fetchPartner, transformPartnerResponse, PartnerError } from './partner/client.ts'; // our own code
+
+// Where the (fake) partner airline lives. In Docker: the "partner" service (see docker-compose.yml).
+const PARTNER_URL = process.env.PARTNER_URL ?? 'http://localhost:4000';
+const PARTNER_FAULTS = ['slow', 'error', 'bad']; // practice-only: ask the partner to misbehave
 
 const app = express();
 
@@ -51,6 +56,51 @@ app.get('/api/flights', async (req, res) => {
     console.error('Flight search failed:', err);
     res.status(500).json({ message: 'Search failed, please try again' });
   }
+});
+
+// Live seats from the partner airline for ONE of our flights, e.g. /api/flights/42/partner-availability
+// Nothing is stored: we ask the partner every time (a "read-through").
+//   200 = cleaned fares · 404 = no such flight · 504 = partner too slow · 502 = partner broken or nonsense
+// ?simulate=slow|error|bad is a PRACTICE hook passed on to the fake partner. A real api wouldn't have it.
+app.get('/api/flights/:id/partner-availability', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) { res.status(404).json({ message: 'Flight not found' }); return; }
+  const simulate = req.query.simulate;
+  if (simulate !== undefined && !PARTNER_FAULTS.includes(simulate as string)) {
+    res.status(400).json({ errors: { simulate: `must be one of: ${PARTNER_FAULTS.join(', ')}` } });
+    return;
+  }
+
+  // 1. Our own database: which flight is this? (flight number + UTC date are what the partner understands)
+  const flight = await pool.query<{ flight_number: string; date: string }>(
+    `SELECT flight_number, to_char(departs_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS date FROM flights WHERE id = $1`,
+    [id],
+  );
+  if (!flight.rows[0]) { res.status(404).json({ message: 'Flight not found' }); return; }
+
+  // 2. Ask the partner. URLSearchParams (JS built-in) encodes the space in "AU 101" safely.
+  const query = new URLSearchParams({ flight: flight.rows[0].flight_number, date: flight.rows[0].date });
+  if (simulate) query.set('fault', simulate as string);
+  let raw: unknown;
+  try {
+    raw = await fetchPartner(`${PARTNER_URL}/availability?${query}`);
+  } catch (err) {
+    if (!(err instanceof PartnerError)) throw err; // not a partner problem: the error handler below -> 500
+    console.error(`Partner call for flight ${id} failed (${err.kind}):`, err.message); // detail in the log only
+    if (err.kind === 'timeout') res.status(504).json({ message: 'The partner airline took too long to answer, try again later' });
+    else res.status(502).json({ message: 'The partner airline is unavailable, try again later' });
+    return;
+  }
+
+  // 3. Never trust it: check and translate every fare.
+  const result = transformPartnerResponse(raw);
+  if (!result) {
+    console.error(`Partner sent an unusable response for flight ${id}`);
+    res.status(502).json({ message: 'The partner airline is unavailable, try again later' });
+    return;
+  }
+  if (result.skipped > 0) console.warn(`Partner: skipped ${result.skipped} invalid fare(s) for flight ${id}`);
+  res.json({ flightId: id, fares: result.fares, skipped: result.skipped });
 });
 
 // ---------- Auth: register, log in, log out, who am I ----------

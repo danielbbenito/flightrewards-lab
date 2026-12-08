@@ -22,10 +22,10 @@ if ((Get-Content backend\package.json -Raw) -match '"test"') {
 Test-Step 'frontend tests' { npm --prefix frontend test --silent }
 
 # 3. The running stack: all services up, and the API can reach the database.
-Test-Step 'compose services (3 running)' {
+Test-Step 'compose services (4 running)' {
   $running = @(docker compose ps --status running --services)
   Write-Host ($running -join ', ')
-  $global:LASTEXITCODE = [int]($running.Count -ne 3)
+  $global:LASTEXITCODE = [int]($running.Count -ne 4)
 }
 Test-Step 'GET /api/health' {
   try { $r = Invoke-RestMethod http://localhost:3000/api/health; $r | ConvertTo-Json -Compress; $global:LASTEXITCODE = [int]($r.status -ne 'ok') }
