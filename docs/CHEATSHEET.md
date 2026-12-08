@@ -9,14 +9,14 @@ Last updated: 2026-12-08 (Phase 8: login).
 
 **How to read this sheet:** §1–8 = Docker and tools · §9–10 = React and database basics · §12–17 = one section per feature, in build order. In every section: **bold word** = a definition, **Trace** = which file a request passes through, in order, **Try it** = a command you can paste. Every section title has an "↑ index" link back here.
 
-**Jump to:** [1 Big picture](#1-the-big-picture) · [2 Words](#2-words) · [3 Addresses](#3-addresses-who-can-reach-what) · [4 Commands](#4-commands) · [5 Files](#5-files) · [6 Problems](#6-when-something-goes-wrong) · [7 Safety](#7-safety-rules) · [8 Names](#8-name-meanings) · [9 React](#9-the-frontend-react--vite) · [10 Database](#10-the-database-phase-2) · [11 Workflow](#11-workflow-how-we-work-with-claude) · [12 Search API](#12-flight-search-api-phase-3) · [13 Search screen](#13-search-screen-phase-4) · [14 Pagination](#14-pagination-and-reliability-phase-5) · [15 Alerts](#15-flight-alerts-phase-6) · [16 Tests](#16-tests-and-fresh-clone-check-phase-7) · [17 Login](#17-login-and-ownership-phase-8)
+**Jump to:** [1 Big picture](#1-the-big-picture) · [2 Words](#2-words) · [3 Addresses](#3-addresses-who-can-reach-what) · [4 Commands](#4-commands) · [5 Files](#5-files) · [6 Problems](#6-when-something-goes-wrong) · [7 Safety](#7-safety-rules) · [8 Names](#8-name-meanings) · [9 React](#9-the-frontend-react--vite) · [10 Database](#10-the-database-phase-2) · [11 Workflow](#11-workflow-how-we-work-with-claude) · [12 Search API](#12-flight-search-api-phase-3) · [13 Search screen](#13-search-screen-phase-4) · [14 Pagination](#14-pagination-and-reliability-phase-5) · [15 Alerts](#15-flight-alerts-phase-6) · [16 Tests](#16-tests-and-fresh-clone-check-phase-7) · [17 Login](#17-login-and-ownership-phase-8) · [18 Partner API](#18-partner-airline-api-phase-10)
 
 **"Where would I look if they ask…"**
 
 | They ask about… | Go to | One-line answer to start with |
 |---|---|---|
 | How the app fits together | [§1](#1-the-big-picture) | Browser → React → `/api/...` → Express → SQL → Postgres, and back as JSON. |
-| Docker, containers, volumes | [§1](#1-the-big-picture), [§3](#3-addresses-who-can-reach-what), [§4](#4-commands) | Three services in `docker-compose.yml`; data lives on the `pgdata` volume. |
+| Docker, containers, volumes | [§1](#1-the-big-picture), [§3](#3-addresses-who-can-reach-what), [§4](#4-commands) | Four services in `docker-compose.yml`; data lives on the `pgdata` volume. |
 | Something is broken | [§6](#6-when-something-goes-wrong) | `docker compose ps`, then `docker compose logs api`. |
 | Tables, keys, constraints | [§10](#10-the-database-phase-2) | Migrations in `backend/migrations/`, applied once each, in order. |
 | Search, validation, SQL injection | [§12](#12-flight-search-api-phase-3) | Validate → 400; values go in as `$1, $2…`, never pasted into SQL. |
@@ -24,6 +24,7 @@ Last updated: 2026-12-08 (Phase 8: login).
 | Create/edit/delete, PATCH flow | [§15](#15-flight-alerts-phase-6) | Route → `parseAlertInput` → SQL `WHERE id AND user_id` → 0 rows = 404. |
 | Tests | [§16](#16-tests-and-fresh-clone-check-phase-7) | Unit = one function, no database; integration = real requests. |
 | Login, passwords, who owns what | [§17](#17-login-and-ownership-phase-8) | scrypt hash; session cookie; `requireUser`; `user_id = $n` in every alert query. |
+| Calling an outside API, timeouts, retries | [§18](#18-partner-airline-api-phase-10) | Never wait forever (2 s), retry only what a retry can fix, check every field they send. |
 
 **Status codes in this app** (asked a lot):
 
@@ -35,18 +36,21 @@ Last updated: 2026-12-08 (Phase 8: login).
 | 404 | not found, **or not yours** (`… AND user_id = $n` matched 0 rows) | the route, after the SQL |
 | 409 | conflicts with what exists (email already registered) | register |
 | 500 | our bug or the database is down; details only in `docker compose logs api` | the error-handling middleware |
+| 502 | the partner airline failed or sent nonsense (we're fine, the service behind us isn't) | partner route |
+| 504 | the partner airline didn't answer within 2 s | partner route |
 
 ---
 
 ## 1. The big picture
 
-**The app:** a website for searching fictional reward flights and saving alerts. It is three programs that talk to each other.
+**The app:** a website for searching fictional reward flights and saving alerts. It is three programs that talk to each other, plus a fake partner airline (Phase 10) the api calls.
 
 | Service | Tech | Job | Game analogy | Status |
 |---|---|---|---|---|
 | `web` | React (Vite) | The screen the user sees and clicks | Game client | ✅ |
 | `api` | Node + Express | Receives requests, applies rules, talks to the DB | Game server | ✅ |
 | `db` | PostgreSQL | Stores data permanently | Save file | ✅ |
+| `partner` | Node + Express | FAKE partner airline; can be told to be slow or broken | Another studio's online service your game calls | ✅ |
 
 **One click, end to end:**
 
@@ -96,6 +100,7 @@ browser ← web draws it ← JSON        ← api            ← rows      ←
 |---|---|---|
 | Your browser | api | `http://localhost:3000` |
 | api container | db container | `db:5432` (the service name) |
+| api container | partner container | `partner:4000` (not reachable from your PC: no `ports:`) |
 | Inside any container | itself | `localhost` (NOT your PC, NOT other containers) |
 | Your browser | db | not possible: no `ports:` on db, on purpose |
 
@@ -347,3 +352,19 @@ Invoke-RestMethod http://localhost:3000/api/alerts -WebSession $s
 (If that email exists already, use `/api/auth/login` with the same body.) Without `-WebSession $s` → 401.
 
 **See it in the database** (psql): `docker compose exec db psql -U flights -d flights -c "SELECT id, email, left(password_hash, 20) FROM users;"`
+
+## 18. Partner airline API (Phase 10)
+
+- **External API** = a service someone else runs, which our api calls over the network. Ours is FAKE (`backend/src/partner/server.ts`, its own container) and can be told to misbehave. Unity comparison: calling another studio's online leaderboard. Your game can't fix their server; it can only decide how long to wait and what to show when it fails.
+- **Timeout** = the most time we'll wait for an answer: 2 s, set with `AbortSignal.timeout` (built into Node). Without one, a stuck partner keeps our request (and the user) waiting forever.
+- **Retry** only what a second try can fix: 5xx or connection error → wait 200 ms, then 400 ms, try again (2 retries max). Not 4xx (our request is wrong, it will fail the same way), not timeouts (the user already waited 2 s), not broken JSON.
+- **Validate at the boundary:** their `{ cabinCode: 'J', seatsLeft: 2, pointsCost: '70000' }` becomes our `{ cabin: 'business', seatsAvailable: 2, pointsRequired: 70000 }`. A fare that doesn't make sense is skipped and counted (`skipped`), and the good ones are kept.
+- **502 vs 504:** 502 = the partner answered badly or not at all. 504 = it was too slow. Both get a short, safe message; the reason goes to the api log.
+
+**Trace:** `GET /api/flights/1/partner-availability` → `server.ts` route → SQL: flight number + date → `fetchPartner` (`partner/client.ts`) → `http://partner:4000/availability` → `transformPartnerResponse` → JSON.
+
+**Try it** (NORMAL PowerShell, anywhere). Change `?simulate=` to `bad`, `error` or `slow`:
+```powershell
+Invoke-RestMethod "http://localhost:3000/api/flights/1/partner-availability?simulate=bad"
+```
+Then `docker compose logs api --tail 5` (project root) shows why. `docker compose stop partner` → 504 (the lookup of the missing name hangs longer than 2 s), while search and alerts keep working. `docker compose start partner` brings it back.
