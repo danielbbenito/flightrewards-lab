@@ -3,7 +3,7 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Current phase: 8 — Accounts, login, ownership (built 2026-12-08, branch `phase-8-auth`)
-Next step: Daniel's hands-on (below), then Phase 10 (simulated external flight API) in a new session.
+Next step: Phase 10 (simulated external flight API) in a new session, then debugging drill 14a.
 
 **Built** (no new dependencies):
 - Migration `003_auth.sql`: `users.password_hash` (NULL = can't log in) + `sessions` (`token_hash` PK, `user_id`, `expires_at`).
@@ -17,7 +17,7 @@ Next step: Daniel's hands-on (below), then Phase 10 (simulated external flight A
 
 **Gaps (not built):** login rate limiting; `Secure` cookie (needs HTTPS); expired session rows never deleted; password reset; account deletion; integration tests leave 2 test users + a manual-check user in the dev database. Plus the Phase 7 gaps: no separate test database, no frontend component tests, Vite dev server not a production build, no `/api/airports`, no duplicate-alert prevention.
 
-**Hands-on (Daniel's change, Phase 8):** refuse a password that equals the email. Test first in `backend/src/auth/auth.test.ts`, then one `if` in `parseCredentials`. Status: Daniel's test written and correct (fails as it should, 9 pass / 1 fail); the `if` line in `auth.ts` is next (exact line given, syntax explained).
+**Hands-on (Daniel's change, Phase 8):** refuse a password that equals the email. Test first in `backend/src/auth/auth.test.ts`, then one `if` in `parseCredentials`. Status: done (merged in PR #8): Daniel's test filled in correctly and seen failing; the `if` line given in full with each piece explained (the blanks version was too much new syntax); 42/42 backend unit tests, `verify.ps1` All checks passed.
 
 ## Done
 | Phase | Date | Result (verified by running it) |
@@ -53,6 +53,7 @@ Next step: Daniel's hands-on (below), then Phase 10 (simulated external flight A
 | 7 | Tests, persistence check, README, Tier A review | A |
 | 8 | Registration, login, sessions, ownership | B |
 | 10 | Simulated external flight API (timeouts, validation, retries) | B |
+| 14a | First debugging drill (moved earlier 2026-12-08, Daniel's choice, for confidence): a few planted bugs across api/SQL/React; Daniel finds them using the cheat sheet §0 + logs before getting answers | — |
 | 12 | Reporting with JOIN / GROUP BY / aggregates | B |
 | F1–F3 | Front-end/UI focus (decided 2026-12-08, starts after the backend phases 8, 10, 12): CSS layout + responsive design; accessibility + form/state UX; component structure + design critique/handoff. Exact split planned when we get there. | — |
 | 14 | Debugging drills (planted defects) | — |
@@ -68,4 +69,4 @@ If the assessment date lands early, cut from the bottom: keep Tier A, one debugg
 Express request lifecycle (middleware, central error handler) · dynamic SQL with placeholders + pagination · React async state (overlapping requests, updating after mutations) · reading an unfamiliar repo fast · JS testing.
 
 ## Retention (quizzes paused 2026-12-04)
-Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). `schema_migrations` passed 2026-12-07 (open-book). Foreign keys (`REFERENCES`) passed 2026-12-08 (second try). `ORDER BY active ASC/DESC` (false < true) passed 2026-12-08 (second try). Why the hands-on test creates the paused alert SECOND passed 2026-12-08 (second try). What `currentUserId()` returned before Phase 8 (the demo user's id, for every request) passed 2026-12-08 (second try, reworded).
+Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). `schema_migrations` passed 2026-12-07 (open-book). Foreign keys (`REFERENCES`) passed 2026-12-08 (second try). `ORDER BY active ASC/DESC` (false < true) passed 2026-12-08 (second try). Why the hands-on test creates the paused alert SECOND passed 2026-12-08 (second try). What `currentUserId()` returned before Phase 8 (the demo user's id, for every request) passed 2026-12-08 (second try, reworded). Open: B PATCH/DELETEs A's alert → 404 ✅ (2nd try), but `result.rowCount` = 0 because `AND user_id = $n` matches no row: NOT YET twice ("idk"). Prompt suggestions turned off 2026-12-08 at Daniel's request (they were revealing answers).
