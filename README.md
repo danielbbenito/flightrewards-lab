@@ -5,9 +5,11 @@ React (Vite) → Node.js + Express API → PostgreSQL, all started by Docker Com
 
 > Practice project on made-up data. Not affiliated with any real airline or reward-flight service.
 
-> **Demo user:** there is no login yet. Every alert belongs to one built-in demo user
-> (`demo@example.test`). This is a teaching shortcut, **not security**: anyone who can reach the
-> API can read and change those alerts.
+> **Accounts:** search is public; alerts need an account (create one on the page with any made-up
+> email). Each user sees and changes only their own alerts. The old demo user (`demo@example.test`)
+> from Phase 6 still exists with its alerts, but has no password, so nobody can log in as it.
+> Local-development settings: the session cookie has no `Secure` flag (that needs HTTPS) and login
+> has no rate limit yet. Don't expose this app to the internet as-is.
 
 ## Requirements
 - Docker Desktop (running)
@@ -55,11 +57,16 @@ database needed); from `backend/`: `npm run test:integration` (needs the contain
 |---|---|---|
 | `GET /api/health` | API can reach the database | 200 / 503 |
 | `GET /api/flights?origin=MNL&destination=SIN&date=2027-01-05` | search; optional `passengers`, `cabin`, `maxPoints`, `sort`, `page`, `pageSize` | 200 `{ results, page, pageSize, total }` / 400 `{ errors }` |
-| `GET /api/alerts` | the demo user's alerts, active first | 200 `{ alerts }` |
-| `POST /api/alerts` | create (`origin`, `destination`, `departFrom`, `departTo`; optional `passengers`, `maxPoints`, `cabin`, `active`) | 201 / 400 |
-| `PATCH /api/alerts/:id` | change only the fields sent | 200 / 400 / 404 |
-| `DELETE /api/alerts/:id` | delete | 204 / 404 |
+| `POST /api/auth/register` | `{ email, password }` (8–200 chars); logs you in | 201 `{ id, email }` / 400 / 409 taken |
+| `POST /api/auth/login` | `{ email, password }`; sets the `sid` cookie | 200 `{ id, email }` / 400 / 401 |
+| `POST /api/auth/logout` | ends this session | 204 |
+| `GET /api/auth/me` | who is logged in | 200 `{ id, email }` / 401 |
+| `GET /api/alerts` 🔒 | your alerts, active first | 200 `{ alerts }` |
+| `POST /api/alerts` 🔒 | create (`origin`, `destination`, `departFrom`, `departTo`; optional `passengers`, `maxPoints`, `cabin`, `active`) | 201 / 400 |
+| `PATCH /api/alerts/:id` 🔒 | change only the fields sent | 200 / 400 / 404 |
+| `DELETE /api/alerts/:id` 🔒 | delete | 204 / 404 |
 
+🔒 = needs the login cookie, otherwise 401. Someone else's alert id answers 404, as if it didn't exist.
 Bad input gets 400 with one message per field. Unexpected failures get 500 with a short, safe message; the details go to the api log only (`docker compose logs api`).
 
 ## Where things live
@@ -69,10 +76,12 @@ backend/migrations/         SQL that creates the tables, applied in order once
 backend/src/server.ts       routes + the error handler
 backend/src/flights/        search validation + SQL builder (+ unit tests)
 backend/src/alerts/         alert validation + SQL builders (+ unit tests)
+backend/src/auth/           password hashing, session tokens, cookie reading (+ unit tests)
 backend/src/db/             connection pool, migration runner, seed
 backend/integration/        integration tests against the running API
 frontend/src/App.tsx        search form + results
-frontend/src/Alerts.tsx     alert form + list
+frontend/src/Login.tsx      log in / create account form
+frontend/src/Alerts.tsx     alert form + list (shown when logged in)
 frontend/src/*Api.ts        fetch calls + pure helpers (+ unit tests)
 docs/                       progress, architecture, cheat sheet
 ```

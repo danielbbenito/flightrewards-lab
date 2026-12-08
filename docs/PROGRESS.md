@@ -2,25 +2,22 @@
 
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
-## Current phase: 7 — Tier A completion (built 2026-12-08, branch `phase-7-tier-a`)
-Next step: Phase 8 (registration, login, sessions, ownership) in a new session.
+## Current phase: 8 — Accounts, login, ownership (built 2026-12-08, branch `phase-8-auth`)
+Next step: Daniel's hands-on (below), then Phase 10 (simulated external flight API) in a new session.
 
-**Built:**
-- `backend/integration/api.integration.ts`: 6 integration tests = real HTTP requests to the running api (search 200 + 400; alert lifecycle POST 201 → listed → PATCH 200 → DELETE 204 → 404; unknown airport → 400; bad JSON → 400; `/abc` → 404). Created alerts are deleted in `after()`. `npm run test:integration` (backend/); named `.integration.ts` so plain `npm test` (no database) doesn't pick it up. `verify.ps1` runs it last.
-- `README.md`: fresh-clone setup, stop, verify, API table, where things live, demo-user warning.
-- **Bug fix (found by the fresh-clone check):** on an EMPTY database the api crashed at start: the seed's `TRUNCATE … airports` is refused because `flight_alerts` (Phase 6) references `airports`, even with zero alerts. Existing databases never showed it (`--if-empty` skipped the seed). Fix in `backend/src/db/seed.ts`: TRUNCATE only the flight tables, `DELETE FROM airports` + restart its id. DELETE checks row by row, so with alerts present a re-seed refuses and rolls back instead of wiping them.
+**Built** (no new dependencies):
+- Migration `003_auth.sql`: `users.password_hash` (NULL = can't log in) + `sessions` (`token_hash` PK, `user_id`, `expires_at`).
+- `backend/src/auth/auth.ts` (+ 9 unit tests): `parseCredentials`, `hashPassword`/`verifyPassword` (`crypto.scrypt`, random salt, `timingSafeEqual`), `newSessionToken`/`hashToken` (32 random bytes; DB keeps SHA-256), `readCookie`.
+- `server.ts`: `POST /api/auth/register` (201 / 400 / 409), `login` (200 / 401, one message for every failure), `logout` (204, deletes the session row), `GET /api/auth/me`; `requireUser` middleware on `/api/alerts` (401 without a valid session); `currentUserId(res)` from `res.locals.user`. `DEMO_USER_SQL` removed.
+- Frontend: `authApi.ts` (+ 4 tests), `Login.tsx`, `App.tsx` checks `/me` on load and shows Login or (email + Log out + Alerts); demo banner removed; alert 401 → "Please log in again" (+1 test).
+- Integration tests rewritten (12): two fixed test users (`itest-a/b@example.test`, registered once, then logged in), 401 on every alert route without a cookie, 400/409 register, same 401 message for wrong password + unknown email, logout kills only that session, **B can't list/PATCH/DELETE A's alert (404) and A's alert is unchanged**.
+- Decision: demo user row + its 8 alerts kept (Daniel, 2026-12-08), no password, so unreachable. Deleting it would cascade to the alerts.
 
-**Verified (2026-12-08):** integration tests 6/6 failed with the api stopped, 6/6 passed with it running; the demo user's alert count unchanged afterwards (8). Fresh clone in a throwaway folder (own Compose project `frclone`, own volume), following README literally: first start → api exited with the TRUNCATE error; after the fix → "Seeded 10 airports, 3 airlines, 2880 flights, 10320 availability rows"; `npm ci` ×2 + `verify.ps1` → All checks passed; web → 200. Re-seed with an alert present → refused (`alert_origin_airport`), alert kept, search still 5 results. Back on the normal stack: `verify.ps1` All checks passed; alerts survived `down`/`up` (8).
+**Verified (2026-12-08):** auth unit tests failed first (module missing), then 9/9. Integration 12/12 failed against the old api, then 12/12 after the change (first run = register path, `verify.ps1` run = login path). `verify.ps1`: All checks passed (41 backend + 23 frontend unit, 12 integration). Real requests: alerts with no cookie → 401; register → 201 + `sid` cookie HttpOnly, 7-day expiry; `/me` 200; alerts 200 `[]`; login as `demo@example.test` → 401; logout 204 → alerts 401. psql: hashes start `scrypt$`, demo `password_hash` NULL with 8 alerts, sessions hold hashes only, test users 0 alerts after cleanup. Browser: logged-out form, wrong password → "Email or password is incorrect", login → "Logged in as …", reload stays logged in, `document.cookie` = `""`, logout → form again after reload.
 
-**Tier A checklist** (from "Tier A done means" below): fresh clone + `.env` copy starts everything ✅ (after the fix) · migrations + seed run ✅ · search with filters, sort, pagination ✅ · loading/error/empty states ✅ (Phase 4–5 screenshots) · bad input → 400 field errors ✅ · alerts create/list/edit/pause/delete ✅, survive `down`/`up` ✅ · automated tests ✅ (32 + 18 unit, 6 integration) · README steps work as written ✅.
+**Gaps (not built):** login rate limiting; `Secure` cookie (needs HTTPS); expired session rows never deleted; password reset; account deletion; integration tests leave 2 test users + a manual-check user in the dev database. Plus the Phase 7 gaps: no separate test database, no frontend component tests, Vite dev server not a production build, no `/api/airports`, no duplicate-alert prevention.
 
-**Gaps a 5-hour assessment might expose** (not built, by design or not yet):
-- Integration tests run against the dev database (no separate test database); they need the seed's MNL→SIN data.
-- Frontend has no component tests (would need Vitest + Testing Library).
-- `web` runs the Vite dev server, not a production build.
-- No `GET /api/airports` / dropdowns; no duplicate-alert prevention; no login (Phase 8).
-
-**Hands-on (Daniel's change):** Phase 6 hands-on done (PR #6: active alerts listed first). Phase 7 hands-on done: Daniel wrote the 7th integration test (paused alert listed after an active one; filled `indexOf(active.body.id) < indexOf(paused.body.id)` after a first try with SQL words), saw it fail with `active DESC` removed from `server.ts`, pass with it back (7/7).
+**Hands-on (Daniel's change, Phase 8):** refuse a password that equals the email. Test first in `backend/src/auth/auth.test.ts`, then one `if` in `parseCredentials`. Status: Daniel's test written and correct (fails as it should, 9 pass / 1 fail); the `if` line in `auth.ts` is next (exact line given, syntax explained).
 
 ## Done
 | Phase | Date | Result (verified by running it) |
@@ -33,7 +30,8 @@ Next step: Phase 8 (registration, login, sessions, ownership) in a new session.
 | 4 hands-on | 2026-12-05 | Daniel added "N flights found" (JSX `{}` + `<>` fragment). |
 | 5 Pagination + reliability | 2026-12-05 | `page`/`pageSize` + `LIMIT/OFFSET` + `COUNT(*)`; pager on the submitted search; Search disabled while loading; stale answers dropped (`useRef` counter); 2 s db connection timeout. 15 + 10 tests. Hands-on: Daniel added a "Last" button. |
 | 6 Alert CRUD | 2026-12-07 | Migration 002 (`users` + demo user, `flight_alerts` with FKs/CHECKs), `alerts/alerts.ts`, 4 routes + error-handling middleware, `Alerts.tsx`. 17 + 8 tests. Hands-on: Daniel ordered the list active-first. |
-| 7 Tier A completion | 2026-12-08 | See "Current phase" above. |
+| 7 Tier A completion | 2026-12-08 | 6 integration tests (`verify.ps1` runs them), README, seed fix (TRUNCATE refused on a fresh db → DELETE airports). Fresh clone verified. Hands-on: Daniel wrote the active-before-paused integration test. |
+| 8 Auth + ownership | 2026-12-08 | See "Current phase" above. |
 | Workflow | 2026-12-04 | `/phase` skill, `scripts/verify.ps1` (typechecks, tests, 3 services, health), one phase per session. |
 
 ## Decisions
@@ -70,4 +68,4 @@ If the assessment date lands early, cut from the bottom: keep Tier A, one debugg
 Express request lifecycle (middleware, central error handler) · dynamic SQL with placeholders + pagination · React async state (overlapping requests, updating after mutations) · reading an unfamiliar repo fast · JS testing.
 
 ## Retention (quizzes paused 2026-12-04)
-Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). `schema_migrations` passed 2026-12-07 (open-book). Foreign keys (`REFERENCES`) passed 2026-12-08 (second try). `ORDER BY active ASC/DESC` (false < true) passed 2026-12-08 (second try). Open: why the hands-on test must create the paused alert SECOND (so it's newer, and only `active DESC` can put it below) NOT YET once ("idk", 2026-12-08).
+Passed: images vs containers, volumes, admin vs normal, `.env` vs `.env.example`, Up vs healthy, service name = address, `exec`. Not yet passed: `down` vs `restart`, `ports:` publishing, safe error messages. Now: 1–2 project questions per reply, re-asked until all correct (2026-12-05). `schema_migrations` passed 2026-12-07 (open-book). Foreign keys (`REFERENCES`) passed 2026-12-08 (second try). `ORDER BY active ASC/DESC` (false < true) passed 2026-12-08 (second try). Why the hands-on test creates the paused alert SECOND passed 2026-12-08 (second try). What `currentUserId()` returned before Phase 8 (the demo user's id, for every request) passed 2026-12-08 (second try, reworded).
