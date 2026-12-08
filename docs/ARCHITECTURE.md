@@ -1,6 +1,6 @@
 # Architecture — Reward Flight Search & Alert Manager
 
-> Status (2026-12-07): Phases 1–6 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights` with pagination, React search form + paged results, alert CRUD for a demo user). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
+> Status (2026-12-08): Phases 1–7 built (Docker stack, health route, schema, migrations, seed, `GET /api/flights` with pagination, React search form + paged results, alert CRUD for a demo user, integration tests, README; Tier A complete). Parts for later phases are marked *planned*. Keep this doc true to the code as each phase lands.
 
 ## Level 0 — one sentence
 
@@ -71,7 +71,7 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 **3.2 Seed data**
 - 3.2.1 Reference data (airports, airlines) is fixed; flights are generated from a fixed random seed so every run produces the same rows.
 - 3.2.2 Dates are fixed (2027-01-01 + 60 days, random seed 42), so every run and every PC gets identical rows (proven with an md5 checksum).
-- 3.2.3 On api start the seed runs with `--if-empty` (skips if data exists). Full re-seed is explicit (`docker compose exec api npm run seed`), runs in one transaction, and never deletes the Docker volume.
+- 3.2.3 On api start the seed runs with `--if-empty` (skips if data exists). Full re-seed is explicit (`docker compose exec api npm run seed`), runs in one transaction, and never deletes the Docker volume. It TRUNCATEs the flight tables but `DELETE`s airports (Phase 7 fix): `flight_alerts` references airports, and Postgres refuses to TRUNCATE a referenced table. So a re-seed works with no alerts and refuses (rolls back) while alerts exist; it never wipes alerts.
 
 **3.3 Querying**
 - 3.3.1 Search = `SELECT … FROM flights JOIN airports (×2) JOIN airlines JOIN flight_availability WHERE … ORDER BY … LIMIT … OFFSET …` plus a `COUNT(*)` for total pages (built). One result row = one cabin on one flight. OFFSET still reads the skipped rows; fine at this size (keyset pagination would matter only for deep pages).
@@ -116,7 +116,7 @@ flightrewards-lab/
 │   │   ├── routes/           # HTTP only: parse request, call service, send response
 │   │   ├── services/         # validation + business rules + SQL for one resource
 │   │   └── middleware/errorHandler.ts
-│   └── test/
+│   └── integration/api.integration.ts # real HTTP requests to the running api   [built]
 └── frontend/
     ├── Dockerfile
     ├── vite.config.ts        # includes the /api proxy to http://api:3000
@@ -135,5 +135,5 @@ Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A
 - **TypeScript**, run directly by Node 26; `tsc --noEmit` only type-checks.
 - **Images:** `node:26-alpine`, `postgres:18`.
 - **Flights vs availability:** split (see 3.1.1).
-- **Test runner:** Node's built-in `node --test` (`npm test` in backend/ and frontend/), no extra dependency. Frontend tests cover the pure logic in `searchApi.ts`; the screen is checked in the browser (component tests would need Vitest + Testing Library: not added). It finds `*.test.ts` files itself. Tests sit next to the code they test.
+- **Test runner:** Node's built-in `node --test` (`npm test` in backend/ and frontend/), no extra dependency. Frontend tests cover the pure logic in `searchApi.ts`; the screen is checked in the browser (component tests would need Vitest + Testing Library: not added). It finds `*.test.ts` files itself. Unit tests sit next to the code they test. Integration tests (`backend/integration/*.integration.ts`, `npm run test:integration`) send real requests to the running stack; the different name keeps them out of `npm test`, which must work without a database.
 - **Still flat after Phase 6:** routes in `server.ts`, logic in `flights/search.ts` and `alerts/alerts.ts`. The planned `routes/`/`services/` split waits until `server.ts` is hard to read; Phase 8 (auth) is the likely point.
