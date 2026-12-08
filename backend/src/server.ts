@@ -4,8 +4,12 @@ import { pool } from './db/pool.ts'; // our own code
 import { parseSearchQuery, buildSearchSql } from './flights/search.ts'; // our own code
 import {
   parseAlertInput, parseAlertId, buildAlertInsert, buildAlertUpdate, dbErrorToFieldErrors,
-  ALERT_COLUMNS, DEMO_USER_SQL, type AlertFields,
+  ALERT_COLUMNS, type AlertFields,
 } from './alerts/alerts.ts'; // our own code
+import {
+  parseCredentials, hashPassword, verifyPassword, newSessionToken, hashToken, readCookie,
+  SESSION_COOKIE, SESSION_DAYS,
+} from './auth/auth.ts'; // our own code
 
 const app = express();
 
@@ -49,31 +53,120 @@ app.get('/api/flights', async (req, res) => {
   }
 });
 
+// ---------- Auth: register, log in, log out, who am I ----------
+// Authentication = WHO is this request from? (the session cookie answers it)
+// Authorization  = WHAT may they touch? (the alert SQL answers it: `AND user_id = <the logged-in id>`)
+
+// Log this user in: a new session row + the cookie that points at it.
+async function startSession(res: express.Response, userId: number) {
+  const { token, tokenHash } = newSessionToken();
+  await pool.query(
+    `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))`,
+    [tokenHash, userId, SESSION_DAYS],
+  );
+  // res.cookie (Express) adds a Set-Cookie header; the browser then sends it back on every request.
+  res.cookie(SESSION_COOKIE, token, {
+    httpOnly: true,   // page JavaScript can't read it, so injected script can't steal it
+    sameSite: 'lax',  // not sent on POSTs from other sites (blocks cross-site request forgery, CSRF)
+    path: '/',
+    maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000, // milliseconds
+    // No `secure: true`: that needs HTTPS, and local development is plain http. Production: add it.
+  });
+}
+
+// REGISTER: POST /api/auth/register { email, password } -> 201 + logged in.
+app.post('/api/auth/register', async (req, res) => {
+  const parsed = parseCredentials(req.body);
+  if (!parsed.ok) { res.status(400).json({ errors: parsed.errors }); return; }
+  // ON CONFLICT DO NOTHING: if the email exists, insert nothing and return no row (-> 409).
+  const result = await pool.query<{ id: number; email: string }>(
+    `INSERT INTO users (email, password_hash) VALUES ($1, $2)
+     ON CONFLICT (email) DO NOTHING RETURNING id, email`,
+    [parsed.email, await hashPassword(parsed.password)],
+  );
+  if (result.rowCount === 0) { res.status(409).json({ errors: { email: 'is already registered' } }); return; }
+  await startSession(res, result.rows[0].id);
+  res.status(201).json(result.rows[0]);
+});
+
+// LOGIN: POST /api/auth/login { email, password } -> 200 + logged in, or 401.
+app.post('/api/auth/login', async (req, res) => {
+  const parsed = parseCredentials(req.body);
+  if (!parsed.ok) { res.status(400).json({ errors: parsed.errors }); return; }
+  const result = await pool.query<{ id: number; email: string; password_hash: string | null }>(
+    'SELECT id, email, password_hash FROM users WHERE email = $1',
+    [parsed.email],
+  );
+  const user = result.rows[0];
+  // ONE message for "no such email", "no password set" (the old demo user) and "wrong password",
+  // so a stranger can't use this form to test which emails have accounts.
+  if (!user || !user.password_hash || !(await verifyPassword(parsed.password, user.password_hash))) {
+    res.status(401).json({ message: 'Email or password is incorrect' });
+    return;
+  }
+  await startSession(res, user.id);
+  res.json({ id: user.id, email: user.email });
+});
+
+// LOGOUT: POST /api/auth/logout -> 204. Deletes the session row, so the cookie is dead even if kept.
+app.post('/api/auth/logout', async (req, res) => {
+  const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+  if (token) await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
+  res.clearCookie(SESSION_COOKIE, { path: '/' }); // Express: tell the browser to drop it
+  res.status(204).end();
+});
+
+// Middleware that guards a route: a valid, unexpired session -> remember the user and continue;
+// otherwise stop right here with 401. Like a door trigger in a game: no key, no entry.
+// res.locals (Express) = a place to keep data for THIS request only, for the routes after us.
+async function requireUser(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+  if (token) {
+    const result = await pool.query<{ id: number; email: string }>(
+      `SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = $1 AND s.expires_at > now()`,
+      [hashToken(token)],
+    );
+    if (result.rows[0]) {
+      res.locals.user = result.rows[0];
+      next(); // continue to the route
+      return;
+    }
+  }
+  res.status(401).json({ message: 'Please log in' });
+}
+
+// WHO AM I: GET /api/auth/me -> 200 { id, email } or 401. The page asks this when it opens.
+app.get('/api/auth/me', requireUser, (_req, res) => {
+  res.json(res.locals.user);
+});
+
 // ---------- Flight alerts: Create, Read, Update, Delete ----------
 // These routes have no try/catch: Express 5 passes any error thrown in an async route to the
 // error-handling middleware at the bottom of this file, which decides 400 vs 500 in ONE place.
 
-// DEMO USER: who is making this request? Until Phase 8 (login) the answer is always the demo user.
-// Teaching shortcut, not security. Phase 8 replaces only this function.
-async function currentUserId(): Promise<number> {
-  const result = await pool.query<{ id: number }>(DEMO_USER_SQL);
-  return result.rows[0].id;
-}
+// Every /api/alerts route below runs requireUser first: logged out -> 401 before any alert SQL.
+app.use('/api/alerts', requireUser);
 
-// READ the list: GET /api/alerts -> 200 { alerts: [...] }, newest first.
+// Who is making this request? Set by requireUser. Every alert query is limited to this id,
+// so another user's alert is simply not found (404), whatever id is put in the URL.
+const currentUserId = (res: express.Response): number => res.locals.user.id;
+
+// READ the list: GET /api/alerts -> 200 { alerts: [...] }, active first, then newest first.
 app.get('/api/alerts', async (_req, res) => {
   const result = await pool.query(
     `SELECT ${ALERT_COLUMNS} FROM flight_alerts WHERE user_id = $1 ORDER BY active DESC, created_at DESC, id DESC`,
-    [await currentUserId()],
+    [currentUserId(res)],
   );
   res.json({ alerts: result.rows });
 });
 
 // CREATE: POST /api/alerts with a JSON body -> 201 Created + the new alert (with its id).
+// The owner is the logged-in user, never a user_id from the body (parseAlertInput refuses unknown fields).
 app.post('/api/alerts', async (req, res) => {
   const parsed = parseAlertInput(req.body, 'create');
   if (!parsed.ok) { res.status(400).json({ errors: parsed.errors }); return; }
-  const { text, values } = buildAlertInsert(parsed.fields as AlertFields, await currentUserId());
+  const { text, values } = buildAlertInsert(parsed.fields as AlertFields, currentUserId(res));
   const result = await pool.query(text, values);
   res.status(201).json(result.rows[0]);
 });
@@ -85,7 +178,7 @@ app.patch('/api/alerts/:id', async (req, res) => {
   if (id === null) { res.status(404).json({ message: 'Alert not found' }); return; }
   const parsed = parseAlertInput(req.body, 'update');
   if (!parsed.ok) { res.status(400).json({ errors: parsed.errors }); return; }
-  const { text, values } = buildAlertUpdate(parsed.fields, id, await currentUserId());
+  const { text, values } = buildAlertUpdate(parsed.fields, id, currentUserId(res));
   const result = await pool.query(text, values);
   // 0 rows changed: no alert with this id FOR THIS USER (someone else's alert counts as not found).
   if (result.rowCount === 0) { res.status(404).json({ message: 'Alert not found' }); return; }
@@ -96,7 +189,7 @@ app.patch('/api/alerts/:id', async (req, res) => {
 app.delete('/api/alerts/:id', async (req, res) => {
   const id = parseAlertId(req.params.id);
   if (id === null) { res.status(404).json({ message: 'Alert not found' }); return; }
-  const result = await pool.query('DELETE FROM flight_alerts WHERE id = $1 AND user_id = $2', [id, await currentUserId()]);
+  const result = await pool.query('DELETE FROM flight_alerts WHERE id = $1 AND user_id = $2', [id, currentUserId(res)]);
   if (result.rowCount === 0) { res.status(404).json({ message: 'Alert not found' }); return; }
   res.status(204).end();
 });
