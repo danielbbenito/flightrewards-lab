@@ -284,3 +284,15 @@ Try it: SIN→LHR on 2027-02-27 → "6 flights found · page 1 of 2" → Next.
 - **Try it** (NORMAL PowerShell, anywhere): `Invoke-RestMethod http://localhost:3000/api/alerts`
 - **Create one:** `Invoke-RestMethod http://localhost:3000/api/alerts -Method Post -ContentType 'application/json' -Body '{"origin":"MNL","destination":"SIN","departFrom":"2027-01-05","departTo":"2027-01-10"}'`
 - **See the table** (psql): `docker compose exec db psql -U flights -d flights -c "SELECT * FROM flight_alerts;"`
+
+## 16. Tests and fresh-clone check (Phase 7)
+
+| Kind | What it checks | Needs Docker running? | Run (NORMAL PowerShell) |
+|---|---|---|---|
+| **Unit test** (`src/**/*.test.ts`) | one function on its own, e.g. `parseAlertInput` | no | `npm test` in `backend/` or `frontend/` |
+| **Integration test** (`backend/integration/*.integration.ts`) | a real HTTP request through Express → SQL → Postgres → JSON | yes | `npm run test:integration` in `backend/` |
+| **Everything** | types, both test kinds, containers, health | yes | `.\scripts\verify.ps1` in the project root |
+
+- Unit tests fail → the logic is wrong. Integration tests fail but unit tests pass → look at the wiring: the route, the SQL, the database, or Docker isn't up.
+- **Fresh-clone check:** clone the repo into a new folder and follow README.md literally. It proves "works from scratch", not just "works on my machine": it found a seed bug (TRUNCATE refused on a fresh database) that our long-lived database had hidden.
+- **TRUNCATE vs DELETE** (Postgres): TRUNCATE empties a whole table at once and is refused if *any* foreign key points at the table. DELETE removes rows one by one and is refused only if a row is actually still referenced.

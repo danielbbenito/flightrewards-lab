@@ -99,7 +99,13 @@ async function seed(ifEmpty: boolean) {
     // One transaction: if anything fails, the tables are left exactly as they were.
     await client.query('BEGIN');
     // Wipes ONLY the generated flight tables and restarts their id counters at 1.
-    await client.query('TRUNCATE flight_availability, flights, airlines, airports RESTART IDENTITY');
+    await client.query('TRUNCATE flight_availability, flights, airlines RESTART IDENTITY');
+    // Airports: DELETE, not TRUNCATE. flight_alerts references airports (migration 002), and Postgres
+    // refuses to TRUNCATE a referenced table even when the referencing table is empty (this crashed
+    // the api on a fresh database). DELETE checks row by row: fine with no alerts; if alerts point at
+    // these airports it fails, the transaction rolls back, and no one's alerts are lost.
+    await client.query('DELETE FROM airports');
+    await client.query('ALTER TABLE airports ALTER COLUMN id RESTART'); // ids start at 1 again
 
     const airportIds = await insertRows(client, 'airports', ['iata_code', 'name', 'city', 'country'], AIRPORTS.map((a) => [...a]));
     const airportId = new Map<string, number>(AIRPORTS.map((a, i) => [a[0], airportIds[i]]));

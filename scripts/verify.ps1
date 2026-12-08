@@ -32,5 +32,8 @@ Test-Step 'GET /api/health' {
   catch { Write-Host $_; $global:LASTEXITCODE = 1 }
 }
 
+# 4. Integration tests: real HTTP requests to the running api (needs step 3 to be up).
+Test-Step 'integration tests (real requests)' { npm --prefix backend run test:integration --silent }
+
 if ($failed) { Write-Host "`nFAILED: $($failed -join ', ')" -ForegroundColor Red; exit 1 }
 Write-Host "`nAll checks passed." -ForegroundColor Green
