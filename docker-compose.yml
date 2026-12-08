@@ -1,7 +1,8 @@
 # Docker Compose: describes every container in this project and how they connect.
 # Run all commands from the project root (the folder this file is in).
 #
-# Three services: db (Postgres) ← api (Express) ← web (React via Vite). Browser → web on :5173.
+# Four services: db (Postgres) ← api (Express) ← web (React via Vite). Browser → web on :5173.
+# api → partner: a FAKE partner airline the api calls over the network (Phase 10 practice).
 
 services:
   # Service name "db" is also its address on the Compose network: other containers reach it at db:5432.
@@ -36,6 +37,7 @@ services:
       # Host "db" = the service above. Inside this container, "localhost" would mean the api container itself.
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       PORT: 3000
+      PARTNER_URL: http://partner:4000 # the "partner" service below
     # Publish container port 3000 on your PC's port 3000, so the browser can reach http://localhost:3000.
     ports:
       - "3000:3000"
@@ -45,9 +47,21 @@ services:
       - ./backend/src:/app/src
       - ./backend/migrations:/app/migrations
     # Don't start the API until the database reports healthy.
+    # No depends_on for partner, on purpose: the api must keep working when the partner is down.
     depends_on:
       db:
         condition: service_healthy
+
+  # FAKE partner airline (fictional, practice only). Same image as the api (it has Node + Express),
+  # but "command:" overrides the image's CMD, so this container runs a different file.
+  partner:
+    build: ./backend
+    command: ["node", "src/partner/server.ts"]
+    environment:
+      PORT: 4000
+    volumes:
+      - ./backend/src:/app/src
+    # No "ports:": only the api (inside Docker) calls it, at partner:4000.
 
   # The React app, served by Vite's dev server. Built from frontend/Dockerfile.
   web:
