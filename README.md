@@ -22,7 +22,7 @@ All commands run in **normal PowerShell**, from the **project root** (the folder
    ```powershell
    Copy-Item .env.example .env
    ```
-2. Build and start the three containers (db, api, web):
+2. Build and start the four containers (db, api, web, and `partner`: a fake partner airline the api calls):
    ```powershell
    docker compose up -d --build
    ```
@@ -47,7 +47,7 @@ Then, with the containers running:
 ```powershell
 .\scripts\verify.ps1
 ```
-It runs the type checks, the unit tests (backend + frontend), checks the 3 containers and the health
+It runs the type checks, the unit tests (backend + frontend), checks the 4 containers and the health
 route, and runs the integration tests (real HTTP requests to the running API). It ends with
 "All checks passed." Individually, from `backend/` or `frontend/`: `npm test` (unit tests, no
 database needed); from `backend/`: `npm run test:integration` (needs the containers running).
@@ -57,6 +57,7 @@ database needed); from `backend/`: `npm run test:integration` (needs the contain
 |---|---|---|
 | `GET /api/health` | API can reach the database | 200 / 503 |
 | `GET /api/flights?origin=MNL&destination=SIN&date=2027-01-05` | search; optional `passengers`, `cabin`, `maxPoints`, `sort`, `page`, `pageSize` | 200 `{ results, page, pageSize, total }` / 400 `{ errors }` |
+| `GET /api/flights/:id/partner-availability` | live seats for one flight from the fake partner airline; practice hook `?simulate=slow\|error\|bad` | 200 `{ flightId, fares, skipped }` / 404 / 502 partner failed / 504 partner too slow |
 | `POST /api/auth/register` | `{ email, password }` (8–200 chars); logs you in | 201 `{ id, email }` / 400 / 409 taken |
 | `POST /api/auth/login` | `{ email, password }`; sets the `sid` cookie | 200 `{ id, email }` / 400 / 401 |
 | `POST /api/auth/logout` | ends this session | 204 |
@@ -71,12 +72,13 @@ Bad input gets 400 with one message per field. Unexpected failures get 500 with 
 
 ## Where things live
 ```
-docker-compose.yml          the three services, network, data volume
+docker-compose.yml          the four services, network, data volume
 backend/migrations/         SQL that creates the tables, applied in order once
 backend/src/server.ts       routes + the error handler
 backend/src/flights/        search validation + SQL builder (+ unit tests)
 backend/src/alerts/         alert validation + SQL builders (+ unit tests)
 backend/src/auth/           password hashing, session tokens, cookie reading (+ unit tests)
+backend/src/partner/        server.ts = the FAKE partner airline; client.ts = timeout, retries, checking its data (+ unit tests)
 backend/src/db/             connection pool, migration runner, seed
 backend/integration/        integration tests against the running API
 frontend/src/App.tsx        search form + results

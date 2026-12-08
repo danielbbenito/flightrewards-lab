@@ -15,7 +15,7 @@ Next step: Daniel's hands-on (below), then debugging drill 14a in a new session,
 
 **Gaps (not built):** no UI for partner seats; nothing cached or stored (Phase 11 territory); no overall time budget across retries; `?simulate=` is a practice hook a real api wouldn't expose; no circuit breaker (stop calling a partner that keeps failing).
 
-**Hands-on (Daniel's change, Phase 10):** skip a fare whose `pointsCost` is above 1,000,000 (obviously wrong data). Test first in `backend/src/partner/client.test.ts`, then one extra condition in `transformPartnerResponse`. Status: not started.
+**Hands-on (Daniel's change, Phase 10):** skip a fare whose `pointsCost` is above 1,000,000 (obviously wrong data). Test first in `backend/src/partner/client.test.ts`, then one extra condition in `transformPartnerResponse`. Status: done 2026-12-08. First try had `pointsCost: '1000000'` (= the limit, not above it) and `skipped: 1000000` (a count of fares, not points); after the explanation Daniel used `'1000001'` (right on the boundary) + `skipped: 1`, saw it fail for the right reason, added `&& points <= 1_000_000`: 53/53, `verify.ps1` All checks passed.
 
 ## Done
 | Phase | Date | Result (verified by running it) |
