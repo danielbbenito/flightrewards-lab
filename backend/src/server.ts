@@ -38,10 +38,19 @@ app.get('/api/health', async (_req, res) => {
 });
 
 // Route: every airport, for the From/To dropdowns. Sorted by city, so typing "M" in a dropdown jumps to Manila.
+// Each airport also lists the codes it has flights to, so the To dropdown can hide dead-end routes.
+// ARRAY(subquery) (Postgres) = the subquery's rows as one array ('{}' if none); pg turns it into a JS array.
 // No input, so nothing to validate; the list is small (10 rows), so no paging.
 app.get('/api/airports', async (_req, res) => {
   try {
-    const result = await pool.query('SELECT iata_code AS code, city FROM airports ORDER BY city');
+    const result = await pool.query(`
+      SELECT a.iata_code AS code, a.city,
+             ARRAY(SELECT DISTINCT d.iata_code::text
+                   FROM flights f JOIN airports d ON d.id = f.destination_airport_id
+                   WHERE f.origin_airport_id = a.id
+                   ORDER BY 1) AS destinations
+      FROM airports a
+      ORDER BY a.city`);
     res.json({ airports: result.rows });
   } catch (err) {
     console.error('Airport list failed:', err);

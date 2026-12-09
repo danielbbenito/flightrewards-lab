@@ -32,7 +32,7 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 
 **1.1 Collect criteria**
 - 1.1.1 Built: each input is a *controlled input*: its value comes from one `form` state object (`useState<SearchForm>` in `App.tsx`) and `onChange` writes a new copy back.
-- 1.1.2 Now: origin/destination are plain text inputs. *Planned:* dropdowns filled from `GET /api/airports`, not hardcoded in React.
+- 1.1.2 Built (F1, F2): From/To are dropdowns filled from `GET /api/airports` (plain code inputs if that fails). Each airport carries `destinations`; the To list shows only those of the chosen From (`destinationsFor`), and changing From clears a To that no longer fits (`keepDestination`), so a route with no flights can't be picked. The API's validation stays the safety net.
 - 1.1.3 Now: the form has `noValidate`, so all validation is the API's (its 400 messages show next to each field). *Planned:* light browser-side checks for fast feedback only; the API still re-checks everything.
 
 **1.2 Talk to the API**
@@ -44,12 +44,13 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 **1.3 Render and stay in sync**
 - 1.3.1 Built: results render with `.map()` into a table. The API doesn't send an id, so the `key` is `flightNumber-departsAt-cabin` (unique per row).
 - 1.3.2 Sort and page controls change state, which triggers a new request; the *server* sorts and pages.
-- 1.3.3 Built (`frontend/src/Alerts.tsx`): after an alert is created/edited/paused/deleted (or a 404 says it's gone), the list is fetched again with `GET /api/alerts`, so the screen shows what the database holds, not what the form assumed. The list first loads in `useEffect(…, [])`. One form serves create and edit (`editingId` null = create). Buttons are disabled while a request runs; Delete asks `window.confirm` first.
+- 1.3.3 Built (`frontend/src/Alerts.tsx`): after an alert is created/edited/paused/deleted (or a 404 says it's gone), the list is fetched again with `GET /api/alerts`, so the screen shows what the database holds, not what the form assumed. The list first loads in `useEffect(…, [])`. One form serves create and edit (`editingId` null = create). Buttons are disabled while a request runs; Delete turns the row's buttons into "Delete this alert? Yes, delete / Cancel" (F2; Escape = Cancel). A green `role="status"` message confirms each change.
+- 1.3.5 Built (F2), accessibility: `Field` links label → input (`useId` + `htmlFor`) and input → error (`aria-invalid`, `aria-describedby`). Keyboard focus is moved on purpose after redraws (`useEffect`): new results page → results heading; 400 → first invalid field; Edit → the form; Delete question → Cancel, and back to Delete; a deleted row → the success message. Screen readers get one short sentence per search (hidden `aria-live` line), not the whole table. "Skip to results" link; one `h1`. Colours measured against WCAG AA (text 4.5:1, focus ring 3:1).
 - 1.3.4 Built (Phase 8): `App.tsx` asks `GET /api/auth/me` once on load (`auth` state: `checking | out | in | failed`). Logged out → `Login.tsx` (one form, "Log in" and "Create account" buttons; `SubmitEvent.submitter` tells which). Logged in → email + Log out (in the page header since F1) + `<Alerts />`. The cookie is HttpOnly: the browser stores and sends it; our JS never reads it. A 401 from an alert request shows "Please log in again".
 
 **2.1 Routing**
 - 2.1.1 Built: `server.ts` creates the Express app, registers `express.json()` (middleware: parses JSON bodies into `req.body`), the routes, then the error-handling middleware (4 parameters, registered last), then listens on `PORT`.
-- 2.1.2 Built routes: `GET /api/health`, `GET /api/airports` (code + city, sorted by city; for the From/To dropdowns, F1), `GET /api/flights`, `POST /api/auth/register` (201 / 409), `POST /api/auth/login` (200 / 401), `POST /api/auth/logout` (204), `GET /api/auth/me` (200 / 401), `GET /api/alerts`, `POST /api/alerts` (201), `PATCH /api/alerts/:id` (200), `DELETE /api/alerts/:id` (204). Unknown or other-user id → 404. *Planned:* a router per resource once `server.ts` gets too long.
+- 2.1.2 Built routes: `GET /api/health`, `GET /api/airports` (code + city + `destinations` it has flights to, sorted by city; for the From/To dropdowns, F1/F2), `GET /api/flights`, `POST /api/auth/register` (201 / 409), `POST /api/auth/login` (200 / 401), `POST /api/auth/logout` (204), `GET /api/auth/me` (200 / 401), `GET /api/alerts`, `POST /api/alerts` (201), `PATCH /api/alerts/:id` (200), `DELETE /api/alerts/:id` (204). Unknown or other-user id → 404. *Planned:* a router per resource once `server.ts` gets too long.
 - 2.1.3 Handlers read `req.params` (`:id`), `req.query` (always strings), `req.body` (real JSON types), call pure helpers, run SQL and reply with `res.status(…).json(…)`.
 
 **2.2 Validation and rules**

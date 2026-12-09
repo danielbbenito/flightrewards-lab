@@ -57,9 +57,19 @@ test('GET /api/airports: every seeded airport, sorted by city (for the From/To d
   const { status, body } = await call('GET', '/api/airports');
   assert.equal(status, 200);
   assert.equal(body.airports.length, 10, 'the seed has 10 airports');
-  assert.deepEqual(body.airports.find((a: { code: string }) => a.code === 'MNL'), { code: 'MNL', city: 'Manila' });
+  const mnl = body.airports.find((a: { code: string }) => a.code === 'MNL');
+  assert.equal(mnl.city, 'Manila');
   const cities = body.airports.map((a: { city: string }) => a.city);
   assert.deepEqual(cities, [...cities].sort((x: string, y: string) => x.localeCompare(y)));
+});
+
+test('GET /api/airports: each airport lists only destinations it has flights to (no dead-end routes)', async () => {
+  const { body } = await call('GET', '/api/airports');
+  const byCode = new Map(body.airports.map((a: { code: string; destinations: string[] }) => [a.code, a.destinations]));
+  assert.deepEqual(byCode.get('CEB'), ['SIN'], 'the seed flies Cebu only to Singapore');
+  assert.ok((byCode.get('MNL') as string[]).includes('SIN'));
+  assert.ok(!(byCode.get('MNL') as string[]).includes('CEB'), 'no MNL -> CEB flights in the seed');
+  assert.ok(!(byCode.get('SIN') as string[]).includes('HKG'), 'SIN -> HKG has no flights');
 });
 
 test('GET /api/flights: seeded route -> 200 with results and paging numbers', async () => {

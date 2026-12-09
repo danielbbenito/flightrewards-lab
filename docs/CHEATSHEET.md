@@ -368,3 +368,11 @@ Invoke-RestMethod http://localhost:3000/api/alerts -WebSession $s
 Invoke-RestMethod "http://localhost:3000/api/flights/1/partner-availability?simulate=bad"
 ```
 Then `docker compose logs api --tail 5` (project root) shows why. `docker compose stop partner` → 504 (the lookup of the missing name hangs longer than 2 s), while search and alerts keep working. `docker compose start partner` brings it back.
+
+## 19. Accessibility and form UX (UI phase F2)
+
+- **No dead-end routes:** `GET /api/airports` gives each airport its `destinations` (Postgres `ARRAY(SELECT DISTINCT …)` over the flights table). React shows only those in To (`destinationsFor`) and clears To when From changes and it no longer fits (`keepDestination`). Both helpers are pure and unit-tested in `airportsApi.test.ts`.
+- **Label ↔ input ↔ error:** `Field.tsx` gives each input an id (`useId`), the label points at it (`htmlFor`), and an error adds `aria-invalid` + `aria-describedby` (screen reader: "Passengers, invalid entry, Passengers must be…").
+- **Focus management** = moving keyboard focus on purpose when the screen redraws, so a keyboard user isn't dropped back at the top. Done in `useEffect` (runs after drawing). Unity comparison: like setting `EventSystem.current.SetSelectedGameObject` after a menu opens, so the gamepad has something selected.
+- **Live regions:** `aria-live="polite"` / `role="status"` = "read changes here aloud"; `role="alert"` = read now (errors). Keep them short.
+- **Contrast:** WCAG AA = 4.5:1 for normal text, 3:1 for focus rings and big text. Measured with a small script; opacity-faded text failed, so greyed rows use a grey colour instead.

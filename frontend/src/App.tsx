@@ -5,7 +5,7 @@ import { searchFlights, type SearchForm, type SearchOutcome } from './searchApi.
 import { Alerts } from './Alerts.tsx';
 import { Login } from './Login.tsx';
 import { Field, AirportSelect } from './Field.tsx';
-import { listAirports, type Airport } from './airportsApi.ts';
+import { listAirports, destinationsFor, keepDestination, type Airport } from './airportsApi.ts';
 import { getMe, logout, type MeOutcome } from './authApi.ts';
 
 // Exactly one of these at a time decides the screen (like an AI state machine: one state, one behaviour).
@@ -29,6 +29,11 @@ export function App() {
   const latestRequest = useRef(0);
   // The last search + page we asked for, so "Try again" after a failure repeats exactly that request.
   const lastRun = useRef<{ search: SearchForm; page: number } | null>(null);
+  // Keyboard focus: Previous/Next replace the results (the clicked button disappears while loading),
+  // so once the new page is drawn we move focus to the results heading instead of losing it.
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const focusResultsNext = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   // Who is logged in? Asked once when the page opens: the cookie may still hold a login from before.
   const [auth, setAuth] = useState<MeOutcome | { kind: 'checking' }>({ kind: 'checking' });
@@ -48,6 +53,27 @@ export function App() {
   // `{ ...form, [name]: value }` makes a NEW object (copy + one change); React notices new objects, not edits.
   const update = (name: keyof SearchForm) =>
     (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [name]: e.target.value });
+
+  // From changed: To only offers airports with flights from it, so a To that no longer fits is cleared.
+  function onOrigin(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    const origin = e.target.value;
+    setForm({ ...form, origin, destination: airports ? keepDestination(airports, origin, form.destination) : form.destination });
+  }
+
+  // After the screen has redrawn (useEffect runs after drawing), move keyboard focus where it helps:
+  // a new results page -> its heading; a 400 -> the first field marked invalid.
+  useEffect(() => {
+    if (status.kind === 'ok' && focusResultsNext.current) {
+      focusResultsNext.current = false;
+      resultsHeading.current?.focus();
+    }
+    if (status.kind === 'invalid') formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [status]);
+
+  function goToPage(page: number) {
+    focusResultsNext.current = true;
+    if (submitted) runSearch(submitted, page);
+  }
 
   async function runSearch(search: SearchForm, page: number) {
     const requestId = ++latestRequest.current; // this request's number: 1, 2, 3...
@@ -71,11 +97,20 @@ export function App() {
   // The API's 400 messages, per field (empty unless the last answer was 400).
   const fieldErrors = status.kind === 'invalid' ? status.errors : {};
 
+  // One short sentence for screen readers when the results change (reading the whole table aloud is too much).
+  const announcement =
+    status.kind === 'loading' ? 'Searching…'
+    : status.kind === 'ok' && status.total === 0 ? 'No reward seats match this search.'
+    : status.kind === 'ok' ? `${status.total} flights found, page ${status.page} of ${Math.ceil(status.total / status.pageSize)}.`
+    : ''; // errors announce themselves (role="alert")
+
   return (
     <>
+      {/* Hidden until focused: the first Tab on the page offers a jump past the header and search form. */}
+      <a className="skip-link" href="#results">Skip to results</a>
       <header className="app-header">
         <div className="container">
-          <div className="brand"><span className="brand-mark" aria-hidden="true">✈</span>FlightRewards Lab</div>
+          <h1 className="brand"><span className="brand-mark" aria-hidden="true">✈</span>FlightRewards Lab</h1>
           <span className="header-badge">Fictional practice data</span>
           {auth.kind === 'in' && (
             <div className="header-user">
@@ -94,12 +129,13 @@ export function App() {
           </div>
 
           {/* noValidate: skip the browser's own checks so the API's validation (400) is what we see */}
-          <form className="form-grid" onSubmit={onSubmit} noValidate>
+          <form ref={formRef} className="form-grid" onSubmit={onSubmit} noValidate>
             <Field label="From" error={fieldErrors.origin}>
-              <AirportSelect airports={airports} value={form.origin} onChange={update('origin')} />
+              <AirportSelect airports={airports} value={form.origin} onChange={onOrigin} />
             </Field>
             <Field label="To" error={fieldErrors.destination}>
-              <AirportSelect airports={airports} value={form.destination} onChange={update('destination')} />
+              <AirportSelect airports={airports && destinationsFor(airports, form.origin)}
+                value={form.destination} onChange={update('destination')} />
             </Field>
             <Field label="Date" error={fieldErrors.date}>
               <input type="date" value={form.date} onChange={update('date')} />
@@ -134,8 +170,10 @@ export function App() {
         </section>
 
         {/* Conditional rendering: only the block matching the current status is drawn.
-            aria-live: screen readers announce changes here (results arrived, error...). */}
-        <section className="card" aria-live="polite" aria-busy={loading}>
+            id="results" + tabIndex={-1}: the skip link's target (focusable by code, not by Tab). */}
+        <section id="results" className="card" tabIndex={-1} aria-label="Search results" aria-busy={loading}>
+          {/* aria-live: screen readers read out changes to this (hidden) sentence. */}
+          <p className="visually-hidden" aria-live="polite">{announcement}</p>
           {status.kind === 'idle' && (
             <div className="empty-state">
               <span className="icon" aria-hidden="true">🔎</span>
@@ -155,7 +193,7 @@ export function App() {
           {status.kind === 'failed' && (
             <div className="banner error" role="alert">
               <span>{status.message}</span>
-              <button className="small" onClick={() => lastRun.current && runSearch(lastRun.current.search, lastRun.current.page)}>
+              <button className="small" onClick={() => { focusResultsNext.current = true; if (lastRun.current) runSearch(lastRun.current.search, lastRun.current.page); }}>
                 Try again
               </button>
             </div>
@@ -171,17 +209,18 @@ export function App() {
             <>
               <div className="results-bar">
                 <div>
-                  <div className="results-title">{status.total} flights found</div>
+                  {/* tabIndex={-1}: code can focus it (after Previous/Next), Tab skips it. */}
+                  <h2 ref={resultsHeading} tabIndex={-1} className="results-title">{status.total} flights found</h2>
                   <div className="muted">{submitted.origin.toUpperCase()} → {submitted.destination.toUpperCase()} · {submitted.date}</div>
                 </div>
                 <nav className="pager" aria-label="Result pages">
                   <span className="pager-label">Page {status.page} of {Math.ceil(status.total / status.pageSize)}</span>
                   <button className="small" disabled={status.page <= 1}
-                    onClick={() => runSearch(submitted, status.page - 1)}>Previous</button>
+                    onClick={() => goToPage(status.page - 1)}>Previous</button>
                   <button className="small" disabled={status.page * status.pageSize >= status.total}
-                    onClick={() => runSearch(submitted, status.page + 1)}>Next</button>
+                    onClick={() => goToPage(status.page + 1)}>Next</button>
                   <button className="small" disabled={status.page * status.pageSize >= status.total}
-                    onClick={() => runSearch(submitted, Math.ceil(status.total / status.pageSize))}>Last</button>
+                    onClick={() => goToPage(Math.ceil(status.total / status.pageSize))}>Last</button>
                 </nav>
               </div>
               <div className="table-wrap">
