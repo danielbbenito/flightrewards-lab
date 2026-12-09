@@ -45,11 +45,11 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - 1.3.1 Built: results render with `.map()` into a table. The API doesn't send an id, so the `key` is `flightNumber-departsAt-cabin` (unique per row).
 - 1.3.2 Sort and page controls change state, which triggers a new request; the *server* sorts and pages.
 - 1.3.3 Built (`frontend/src/Alerts.tsx`): after an alert is created/edited/paused/deleted (or a 404 says it's gone), the list is fetched again with `GET /api/alerts`, so the screen shows what the database holds, not what the form assumed. The list first loads in `useEffect(…, [])`. One form serves create and edit (`editingId` null = create). Buttons are disabled while a request runs; Delete asks `window.confirm` first.
-- 1.3.4 Built (Phase 8): `App.tsx` asks `GET /api/auth/me` once on load (`auth` state: `checking | out | in | failed`). Logged out → `Login.tsx` (one form, "Log in" and "Create account" buttons; `SubmitEvent.submitter` tells which). Logged in → email + Log out + `<Alerts />`. The cookie is HttpOnly: the browser stores and sends it; our JS never reads it. A 401 from an alert request shows "Please log in again".
+- 1.3.4 Built (Phase 8): `App.tsx` asks `GET /api/auth/me` once on load (`auth` state: `checking | out | in | failed`). Logged out → `Login.tsx` (one form, "Log in" and "Create account" buttons; `SubmitEvent.submitter` tells which). Logged in → email + Log out (in the page header since F1) + `<Alerts />`. The cookie is HttpOnly: the browser stores and sends it; our JS never reads it. A 401 from an alert request shows "Please log in again".
 
 **2.1 Routing**
 - 2.1.1 Built: `server.ts` creates the Express app, registers `express.json()` (middleware: parses JSON bodies into `req.body`), the routes, then the error-handling middleware (4 parameters, registered last), then listens on `PORT`.
-- 2.1.2 Built routes: `GET /api/health`, `GET /api/flights`, `POST /api/auth/register` (201 / 409), `POST /api/auth/login` (200 / 401), `POST /api/auth/logout` (204), `GET /api/auth/me` (200 / 401), `GET /api/alerts`, `POST /api/alerts` (201), `PATCH /api/alerts/:id` (200), `DELETE /api/alerts/:id` (204). Unknown or other-user id → 404. *Planned:* `/api/airports`; a router per resource once `server.ts` gets too long.
+- 2.1.2 Built routes: `GET /api/health`, `GET /api/airports` (code + city, sorted by city; for the From/To dropdowns, F1), `GET /api/flights`, `POST /api/auth/register` (201 / 409), `POST /api/auth/login` (200 / 401), `POST /api/auth/logout` (204), `GET /api/auth/me` (200 / 401), `GET /api/alerts`, `POST /api/alerts` (201), `PATCH /api/alerts/:id` (200), `DELETE /api/alerts/:id` (204). Unknown or other-user id → 404. *Planned:* a router per resource once `server.ts` gets too long.
 - 2.1.3 Handlers read `req.params` (`:id`), `req.query` (always strings), `req.body` (real JSON types), call pure helpers, run SQL and reply with `res.status(…).json(…)`.
 
 **2.2 Validation and rules**
@@ -136,6 +136,9 @@ flightrewards-lab/
         ├── alertsApi.ts      # fetch /api/alerts + pure helpers; alertsApi.test.ts   [built]
         ├── Login.tsx         # log in / create account form   [built]
         ├── authApi.ts        # fetch /api/auth/* + pure helpers; authApi.test.ts   [built]
+        ├── Field.tsx         # label + input + its API error; AirportSelect (From/To dropdown)   [built F1]
+        ├── airportsApi.ts    # fetch /api/airports + pure helpers; airportsApi.test.ts   [built F1]
+        ├── styles.css        # the whole look: variables, layout, forms, tables, states, phone rules   [built F1]
         └── components/       # only if files get too big to read
 ```
 

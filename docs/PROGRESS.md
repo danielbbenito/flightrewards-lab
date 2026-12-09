@@ -3,11 +3,23 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Pivot (2026-12-09): UI first, studying paused
-Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **Next step: UI phases F1–F3 (see Roadmap), in a new session.** Phase 12 moves after the UI, only if time.
+Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1 done (below). Next step: UI phase F2 (accessibility + form/state UX), in a new session.** Phase 12 moves after the UI, only if time.
+
+## Last built phase: F1 — Polished, responsive UI (built 2026-12-09, branch `phase-f1-ui`)
+
+**Built** (no new dependencies: one plain CSS file that Vite imports):
+- `frontend/src/styles.css`: CSS variables (colours, radius, shadow), header bar, cards, 4/2-column form grid, buttons (primary/danger/small), tables with tags (cabin, Active/Paused), states (skeleton loading, error banner, empty panel), focus rings, reduced-motion. Phones (≤640 px): tables turn into stacked cards using each cell's `data-label`, the form stays 2 columns (1 below 360 px), and a long email is cut with "…".
+- `frontend/src/Field.tsx`: label + input + the API's error under it (red border), replacing three copies of `errorFor`.
+- `App.tsx`: header (brand, "Fictional practice data" badge, email + Log out), search card, results card (`aria-live`), "Try again" on a failed search repeats the last search + page (`lastRun` ref). `Alerts.tsx`, `Login.tsx`: same field/table/state styles; alert list "Try again"; "Saving…" while busy.
+- Daniel's requests (same day): a paused alert's whole row is greyed out except a blue Resume button. From/To are dropdowns "City (CODE)" sorted by city (typing a letter jumps there, a browser feature), fed by a new `GET /api/airports` (`server.ts`) via `airportsApi.ts` + `AirportSelect` in `Field.tsx`; if the list fails to load, a plain code input is shown instead. Tests first: 1 integration test (failed with 404, then passed), 3 frontend unit tests (failed: module missing, then passed). `verify.ps1` All checks passed (53 + 26 unit, 17 integration). Browser: 10 airports listed Cebu…Tokyo, typing "L" selected London (LHR), LHR→SIN search → 4 flights, paused row screenshot.
+
+**Verified (2026-12-09):** `verify.ps1` All checks passed (53 backend + 23 frontend unit, 16 integration, 4 services), run again after the last CSS change. Browser pane, desktop: idle, results (MNL→SIN), field errors (MNL→MNL, 12 pax), page 2 of 2 (SIN→LHR), empty (SIN→HKG), login, alerts with Active + Paused. Mobile 375 px: header, form, result cards, loading skeleton + failed banner (db stopped with `docker compose stop db`, started again, data kept), Try again → 6 results, alert cards, login. A local test account `f1-screens@example.test` with 2 alerts now exists in the dev database.
+
+**Gaps (for F2):** after Next/Previous the results block is redrawn, so keyboard focus is lost; Delete still uses `window.confirm`; no success message after saving an alert; when one field has an error, its grid row grows and neighbours misalign slightly; routes with no flights can still be picked in the dropdowns (they give the "no seats" panel).
 
 **Paused study (resume here):** debugging drill 14a, run 2026-12-09 on a throwaway branch `drill-14a` (discarded; no code changes kept). Bug 1 (SQL, search) and bug 2 (API, alert PATCH) found and fixed by Daniel with hints, `verify.ps1` All checks passed after each. Bug 3 (React, pagination ticket) not started; Claude has the details. Daniel also asked for a plain-language rewrite of cheat sheet §12.
 
-## Last built phase: 10 — Simulated external flight API (built 2026-12-08, merged)
+## Phase 10 — Simulated external flight API (built 2026-12-08, merged)
 
 **Built** (no new dependencies: Node's `fetch` + `AbortSignal.timeout`):
 - `backend/src/partner/server.ts`: FAKE partner airline (fictional), its own Compose service `partner` (same image as api, `command:` override, no `ports:`). `GET /availability?flight=&date=` in ITS format (`cabinCode`, `seatsLeft`, `pointsCost` as text); `fault=slow` (5 s), `error` (503), `bad` (+2 nonsense fares).
@@ -34,7 +46,8 @@ Daniel's call: finish the project + a polished UI/front end ASAP for his job sub
 | 6 Alert CRUD | 2026-12-07 | Migration 002 (`users` + demo user, `flight_alerts` with FKs/CHECKs), `alerts/alerts.ts`, 4 routes + error-handling middleware, `Alerts.tsx`. 17 + 8 tests. Hands-on: Daniel ordered the list active-first. |
 | 7 Tier A completion | 2026-12-08 | 6 integration tests (`verify.ps1` runs them), README, seed fix (TRUNCATE refused on a fresh db → DELETE airports). Fresh clone verified. Hands-on: Daniel wrote the active-before-paused integration test. |
 | 8 Auth + ownership | 2026-12-08 | Migration 003 (`password_hash`, `sessions`), `auth/auth.ts` (scrypt, session tokens), register/login/logout/me, `requireUser` on alerts, ownership via `AND user_id`. 9 + 5 unit, 12 integration tests. Hands-on: Daniel refused password = email. |
-| 10 External API | 2026-12-08 | See "Current phase" above. |
+| 10 External API | 2026-12-08 | See "Phase 10" above. |
+| F1 Polished UI | 2026-12-09 | See "F1" above. |
 | Workflow | 2026-12-04 | `/phase` skill, `scripts/verify.ps1` (typechecks, tests, services running (4 since Phase 10), health), one phase per session. |
 
 ## Decisions
