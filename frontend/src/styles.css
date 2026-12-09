@@ -13,7 +13,7 @@
   --primary-soft: #e8edff;
   --danger: #c0392b;
   --danger-soft: #fdecea;
-  --success: #1e7d4f;
+  --success: #186b43;      /* darker than F1's #1e7d4f: 4.5:1 was only just enough on the pale green */
   --success-soft: #e3f5ec;
   --warning-soft: #fff4dc;
   --radius: 10px;
@@ -92,16 +92,31 @@ button.primary:hover:not(:disabled) { background: var(--primary-dark); border-co
 button.danger { color: var(--danger); }
 button.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
 button.small { padding: 0.3rem 0.65rem; font-size: 0.85rem; }
+/* The final "Yes, delete": solid red, so it can't be mistaken for the plain Delete. */
+button.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.danger-solid:hover:not(:disabled) { background: #a5301f; border-color: #a5301f; }
 
 /* Keyboard users see where they are (mouse clicks don't show the ring). */
-:focus-visible { outline: 3px solid #8aa2ff; outline-offset: 2px; }
+/* Ring colour must stand out 3:1 from what's around it: primary blue on light areas, light blue on the dark header. */
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.app-header :focus-visible { outline-color: #8aa2ff; }
+/* Things focused by code (results heading, success message) are not clickable, so no ring on them. */
+[tabindex="-1"]:focus { outline: none; }
+
+/* "Skip to results": off screen until a keyboard user tabs to it, then shown top-left. */
+.skip-link {
+  position: absolute; left: 0.75rem; top: -3rem; z-index: 10;
+  padding: 0.5rem 0.9rem; border-radius: 8px; background: var(--surface); color: var(--primary-dark);
+  font-weight: 600; box-shadow: var(--shadow);
+}
+.skip-link:focus { top: 0.75rem; }
 
 /* 5. Tables */
 .results-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 0.75rem; margin-bottom: 0.75rem;
 }
-.results-title { font-weight: 700; }
+.results-title { font-size: 1.05rem; font-weight: 700; }
 .pager { display: flex; align-items: center; gap: 0.4rem; }
 .pager-label { font-size: 0.9rem; color: var(--muted); margin-right: 0.3rem; }
 
@@ -115,14 +130,17 @@ button.small { padding: 0.3rem 0.65rem; font-size: 0.85rem; }
 .data-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table tbody tr:hover { background: #fafbfe; }
-/* Paused alert: the whole row is greyed out except the Resume button, so it stands out as the way back. */
+/* Paused alert: the whole row is greyed out except the Resume button, so it stands out as the way back.
+   Grey text colour (not see-through opacity), so it still passes the contrast minimum (about 5:1). */
 .data-table tr.paused { background: #f1f3f7; }
-.data-table tr.paused td:not([data-label="Actions"]),
-.data-table tr.paused .row-actions button:not(.resume) { opacity: 0.45; filter: grayscale(1); }
-.data-table tr.paused .row-actions button:not(.resume):hover:not(:disabled) { opacity: 1; filter: none; }
+.data-table tr.paused td:not([data-label="Actions"]) { color: var(--muted); }
+.data-table tr.paused .tag { filter: grayscale(1); }
+.data-table tr.paused .row-actions:not(.confirm) button:not(.resume) { color: var(--muted); }
 .time { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
 .date { display: block; font-size: 0.8rem; color: var(--muted); }
-.row-actions { display: flex; gap: 0.4rem; justify-content: flex-end; flex-wrap: wrap; }
+.row-actions { display: flex; gap: 0.4rem; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+/* The row's "Delete this alert?" question (replaces the browser's pop-up). */
+.confirm-text { font-size: 0.85rem; font-weight: 600; color: var(--danger); }
 
 /* Small coloured labels: cabin and alert status. */
 .tag {
@@ -143,6 +161,7 @@ button.small { padding: 0.3rem 0.65rem; font-size: 0.85rem; }
   padding: 0.8rem 1rem; border-radius: var(--radius); margin-bottom: 1rem;
 }
 .banner.error { background: var(--danger-soft); color: #8e2a1f; border: 1px solid #f3c4bd; }
+.banner.success { background: var(--success-soft); color: var(--success); border: 1px solid #b7e2cb; font-weight: 600; }
 .banner button { margin-left: auto; }
 
 .empty-state {
