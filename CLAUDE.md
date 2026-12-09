@@ -1,6 +1,6 @@
 # CLAUDE.md — Reward Flight Search & Alert Manager (assessment prep)
 
-Read this, then docs/PROGRESS.md (current phase + next step). docs/PROJECT_BRIEF.md is the full brief (updated 2026-11-30): read only the section you need, never the whole file.
+Read this, then docs/PROGRESS.md (current phase + next step). The original project brief was removed from the repo on 2026-12-09 (the repo is public); this file and PROGRESS.md carry what's needed.
 
 ## What this is
 Practice full-stack app preparing Daniel for a 5-hour, AI-assisted technical assessment at Reward Flight Finder (known stack: React, Node.js, Docker, PostgreSQL; date unconfirmed, assume ≥ 2 weeks from 2026-11-30). Reward-flight search + alert manager on **fictional data**. Goal: Daniel can understand, trace, debug, modify and defend the code, not feature count.
