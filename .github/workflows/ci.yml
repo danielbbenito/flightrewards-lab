@@ -1,0 +1,42 @@
+# GitHub Actions: on every push and pull request, GitHub starts a clean Linux machine, clones the
+# repo, starts the whole stack exactly as the README says (no .env), and runs scripts/verify.ps1.
+# A green run = "a fresh clone works", checked automatically instead of by hand.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      # Test tools on the runner (type checks + unit tests run outside Docker, like on your PC).
+      - run: npm --prefix backend ci && npm --prefix frontend ci
+
+      # The README's one command. No .env file: docker-compose.yml's fallbacks are used.
+      - run: docker compose up -d --build
+
+      # The api runs migrations + seed on first start; wait until /api/health says ok (max ~2 min).
+      - name: Wait for the api
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/api/health && exit 0
+            sleep 2
+          done
+          docker compose logs api
+          exit 1
+
+      # Same script as on your PC (PowerShell is preinstalled on GitHub's Linux machines).
+      - run: pwsh ./scripts/verify.ps1
+
+      - name: Logs if something failed
+        if: failure()
+        run: docker compose logs

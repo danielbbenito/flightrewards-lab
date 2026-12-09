@@ -10,10 +10,13 @@ services:
     image: postgres:18 # official Postgres image from Docker Hub, major version 18
 
     # Values come from the .env file next to this one (gitignored). See .env.example.
+    # ${NAME:-fallback} = use the .env value if there is one, else the fallback, so a fresh clone
+    # starts with just "docker compose up --build". The fallback password is for local practice only:
+    # this database has no "ports:", so nothing outside Docker can reach it.
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-flights}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-practice-only}
+      POSTGRES_DB: ${POSTGRES_DB:-flights}
 
     # Named volume "pgdata" holds the database files, so data survives container deletion.
     # (Postgres 18 images expect the mount at /var/lib/postgresql, not .../data.)
@@ -35,7 +38,7 @@ services:
     build: ./backend
     environment:
       # Host "db" = the service above. Inside this container, "localhost" would mean the api container itself.
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DATABASE_URL: postgres://${POSTGRES_USER:-flights}:${POSTGRES_PASSWORD:-local-practice-only}@db:5432/${POSTGRES_DB:-flights}
       PORT: 3000
       PARTNER_URL: http://partner:4000 # the "partner" service below
     # Publish container port 3000 on your PC's port 3000, so the browser can reach http://localhost:3000.

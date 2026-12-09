@@ -3,9 +3,15 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Pivot (2026-12-09): UI first, studying paused
-Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1, F2, F3 done (F3 below). Next step (new session): get ready to submit (README check, fresh-clone run, screenshots, short summary), or Phase 12 if time.**
+Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1–F3 and S1 done. Next step: Daniel adds screenshots + pushes; confirm the first GitHub Actions run is green; record OBS walkthrough; send the email in `docs/SUBMISSION.md`. Phase 12 only if time.**
 
-## Last built phase: F3 — Component structure + design critique (built 2026-12-09, branch `phase-f3-structure`)
+## Last built phase: S1 — Submission-ready (built 2026-12-09, branch `phase-s1-submission`)
+
+**Built** (no new dependencies): `docker-compose.yml` fallbacks `${NAME:-fallback}` so a fresh clone needs no `.env` (`.env.example` now optional); `.github/workflows/ci.yml` (GitHub Actions: clean Ubuntu → `docker compose up -d --build` → wait for health → `pwsh ./scripts/verify.ps1`); `verify.ps1` path `backend/package.json` (forward slash, works on Linux too); README rewritten at the top (CI badge, features, screenshot slots, one-command run, key decisions, known limitations); `docs/SUBMISSION.md` (email draft). Decision: no hosted live demo (cookie not `Secure`, no login rate limit, no paid cloud).
+
+**Verified (2026-12-09):** `docker compose config` without a `.env` → fallbacks used (`flights` / `local-practice-only`); with Daniel's `.env` → his values. `verify.ps1` All checks passed (53 + 30 unit, 18 integration, 4 services). **Not yet run:** the CI workflow (runs on first push), a real boot with no `.env` on an empty volume (CI does exactly that). Screenshots: Daniel takes them (browser pane can't save image files).
+
+## Previous phase: F3 — Component structure + design critique (built 2026-12-09, branch `phase-f3-structure`)
 
 **Built** (no new dependencies, no API/DB changes):
 - Split `App.tsx` (254 → 101 lines) into `AppHeader.tsx`, `SearchForm.tsx`, `SearchResults.tsx`; `Alerts.tsx` (222 → 136) into `AlertForm.tsx`, `AlertList.tsx`. Rule: `App` and `Alerts` own state, requests and focus; the rest only draw props and report through callbacks. `ref` passed as a prop (React 19) so owners can still focus fields inside children.
@@ -68,6 +74,7 @@ Daniel's call: finish the project + a polished UI/front end ASAP for his job sub
 | F1 Polished UI | 2026-12-09 | `styles.css` (one plain CSS file: variables, cards, form grid, tables → cards on phones, skeleton/error/empty states), `Field.tsx`, header with Log out, From/To dropdowns from new `GET /api/airports`, greyed paused rows. `verify.ps1` passed; desktop + 375 px screenshots. |
 | F2 Accessibility + UX | 2026-12-09 | See "F2" above. |
 | F3 Structure + critique | 2026-12-09 | See "F3" above. |
+| S1 Submission-ready | 2026-12-09 | See "S1" above. |
 | Workflow | 2026-12-04 | `/phase` skill, `scripts/verify.ps1` (typechecks, tests, services running (4 since Phase 10), health), one phase per session. |
 
 ## Decisions

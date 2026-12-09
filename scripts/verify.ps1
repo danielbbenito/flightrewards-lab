@@ -16,7 +16,7 @@ Test-Step 'backend typecheck' { npm --prefix backend run typecheck --silent }
 Test-Step 'frontend typecheck' { npm --prefix frontend run typecheck --silent }
 
 # 2. Automated tests, once the backend has a "test" script.
-if ((Get-Content backend\package.json -Raw) -match '"test"') {
+if ((Get-Content backend/package.json -Raw) -match '"test"') {
   Test-Step 'backend tests' { npm --prefix backend test --silent }
 }
 Test-Step 'frontend tests' { npm --prefix frontend test --silent }

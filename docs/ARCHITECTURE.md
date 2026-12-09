@@ -98,14 +98,16 @@ A browser app where a user searches fictional reward-flight seats and manages fl
 - `db` has a `pg_isready` healthcheck, and `api` waits for `service_healthy`. A *running* Postgres container isn't necessarily *ready* to accept connections.
 - Postgres data lives on the named volume `pgdata`. `docker compose down` keeps it; `docker compose down -v` **deletes it**.
 - In development, source folders are bind-mounted, so code edits don't need a rebuild. Changing `package.json` or a Dockerfile does.
-- Settings come from `.env` (gitignored). `.env.example` (committed) lists the names with safe placeholder values.
+- Settings come from `.env` (gitignored). `.env.example` (committed) lists the names with safe placeholder values. Without a `.env`, `docker-compose.yml` uses local-practice fallbacks (`${NAME:-fallback}`), so a fresh clone starts with one command.
+- CI: `.github/workflows/ci.yml` (GitHub Actions) runs `docker compose up -d --build` on a clean Linux machine with no `.env`, waits for `/api/health`, then `pwsh ./scripts/verify.ps1`.
 
 ## Repository structure (built so far + planned)
 
 ```
 flightrewards-lab/
 ├── docker-compose.yml        # the four services, network, volume
-├── .env.example              # variable names + safe sample values (committed)
+├── .env.example              # variable names + safe sample values (committed, optional to copy)
+├── .github/workflows/ci.yml  # GitHub Actions: fresh-clone check on every push
 ├── README.md
 ├── docs/
 ├── backend/
