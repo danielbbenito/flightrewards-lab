@@ -37,6 +37,18 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+// Route: every airport, for the From/To dropdowns. Sorted by city, so typing "M" in a dropdown jumps to Manila.
+// No input, so nothing to validate; the list is small (10 rows), so no paging.
+app.get('/api/airports', async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT iata_code AS code, city FROM airports ORDER BY city');
+    res.json({ airports: result.rows });
+  } catch (err) {
+    console.error('Airport list failed:', err);
+    res.status(500).json({ message: 'Could not load airports' });
+  }
+});
+
 // Route: flight search, e.g. /api/flights?origin=MNL&destination=SIN&date=2027-01-05
 app.get('/api/flights', async (req, res) => {
   // 1. Validate at the boundary. Bad input is the caller's mistake -> 400 with per-field errors.

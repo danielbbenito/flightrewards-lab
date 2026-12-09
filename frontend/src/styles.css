@@ -1,0 +1,211 @@
+/* The whole app's look, in one plain CSS file (no library). Imported once in main.tsx.
+   Order: 1 variables, 2 base, 3 layout, 4 forms + buttons, 5 tables, 6 states, 7 small screens. */
+
+/* 1. Variables (CSS custom properties): change a colour or size here and it changes everywhere. */
+:root {
+  --ink: #17203a;          /* main text */
+  --muted: #5d6880;        /* secondary text */
+  --bg: #f3f5fa;           /* page background */
+  --surface: #ffffff;      /* cards */
+  --border: #dfe4ee;
+  --primary: #2f4fd8;
+  --primary-dark: #233db0;
+  --primary-soft: #e8edff;
+  --danger: #c0392b;
+  --danger-soft: #fdecea;
+  --success: #1e7d4f;
+  --success-soft: #e3f5ec;
+  --warning-soft: #fff4dc;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(23, 32, 58, 0.06), 0 4px 16px rgba(23, 32, 58, 0.06);
+  --space: 1rem;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+/* 2. Base */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 1.25rem; }
+.muted { color: var(--muted); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Hidden on screen but still read by screen readers. */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* 3. Layout */
+.app-header { background: var(--ink); color: #fff; }
+.app-header .container { display: flex; align-items: center; gap: var(--space); padding-block: 0.85rem; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; font-weight: 700; }
+.brand-mark {
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  border-radius: 8px; background: var(--primary); font-size: 1.05rem;
+}
+.header-badge {
+  font-size: 0.75rem; padding: 0.15rem 0.55rem; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14); color: #dfe5ff;
+}
+.brand { white-space: nowrap; }
+.header-user { margin-left: auto; display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; min-width: 0; }
+/* A long email is cut with "…" instead of pushing the Log out button off screen. */
+.header-user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-user button { flex-shrink: 0; }
+.header-user button { padding: 0.3rem 0.75rem; }
+
+.container { width: 100%; max-width: 1100px; margin-inline: auto; padding-inline: 1.25rem; }
+main.container { padding-block: 1.75rem 3rem; display: grid; gap: 1.5rem; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.5rem;
+}
+.card-header { margin-bottom: 1.25rem; display: grid; gap: 0.2rem; }
+
+/* 4. Forms + buttons */
+.form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.form-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.field { display: grid; gap: 0.3rem; align-content: start; }
+.field-label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.field-error { font-size: 0.8rem; color: var(--danger); }
+
+input, select {
+  font: inherit; color: inherit; width: 100%;
+  padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: #fff;
+}
+input:hover, select:hover { border-color: #b9c2d6; }
+.field.has-error input, .field.has-error select { border-color: var(--danger); background: var(--danger-soft); }
+
+button {
+  font: inherit; font-weight: 600; cursor: pointer;
+  padding: 0.55rem 1.1rem; border-radius: 8px;
+  border: 1px solid var(--border); background: #fff; color: var(--ink);
+  transition: background 0.15s, border-color 0.15s;
+}
+button:hover:not(:disabled) { background: #f0f3f9; border-color: #b9c2d6; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+button.primary:hover:not(:disabled) { background: var(--primary-dark); border-color: var(--primary-dark); }
+button.danger { color: var(--danger); }
+button.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
+button.small { padding: 0.3rem 0.65rem; font-size: 0.85rem; }
+
+/* Keyboard users see where they are (mouse clicks don't show the ring). */
+:focus-visible { outline: 3px solid #8aa2ff; outline-offset: 2px; }
+
+/* 5. Tables */
+.results-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.75rem; margin-bottom: 0.75rem;
+}
+.results-title { font-weight: 700; }
+.pager { display: flex; align-items: center; gap: 0.4rem; }
+.pager-label { font-size: 0.9rem; color: var(--muted); margin-right: 0.3rem; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.data-table th {
+  text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--muted); background: #f8f9fc; padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--border);
+}
+.data-table th.num { text-align: right; }
+.data-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover { background: #fafbfe; }
+/* Paused alert: the whole row is greyed out except the Resume button, so it stands out as the way back. */
+.data-table tr.paused { background: #f1f3f7; }
+.data-table tr.paused td:not([data-label="Actions"]),
+.data-table tr.paused .row-actions button:not(.resume) { opacity: 0.45; filter: grayscale(1); }
+.data-table tr.paused .row-actions button:not(.resume):hover:not(:disabled) { opacity: 1; filter: none; }
+.time { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
+.date { display: block; font-size: 0.8rem; color: var(--muted); }
+.row-actions { display: flex; gap: 0.4rem; justify-content: flex-end; flex-wrap: wrap; }
+
+/* Small coloured labels: cabin and alert status. */
+.tag {
+  display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 600; text-transform: capitalize; white-space: nowrap;
+  background: #eef1f6; color: var(--muted);
+}
+.tag.economy { background: #eef1f6; color: #44506a; }
+.tag.premium_economy { background: #e6f4f8; color: #1d6a80; }
+.tag.business { background: var(--primary-soft); color: var(--primary-dark); }
+.tag.first { background: #f6ecd9; color: #8a5a10; }
+.tag.active { background: var(--success-soft); color: var(--success); }
+.tag.paused { background: var(--warning-soft); color: #8a5a10; }
+
+/* 6. States: loading, error, empty, idle */
+.banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+  padding: 0.8rem 1rem; border-radius: var(--radius); margin-bottom: 1rem;
+}
+.banner.error { background: var(--danger-soft); color: #8e2a1f; border: 1px solid #f3c4bd; }
+.banner button { margin-left: auto; }
+
+.empty-state {
+  text-align: center; padding: 2.25rem 1rem; border: 1px dashed var(--border);
+  border-radius: var(--radius); background: #fbfcfe; display: grid; gap: 0.35rem; justify-items: center;
+}
+.empty-state .icon { font-size: 1.75rem; }
+
+/* Loading placeholders: grey bars that gently pulse where rows will appear. */
+.skeleton { display: grid; gap: 0.6rem; }
+.skeleton-row {
+  height: 2.6rem; border-radius: 8px;
+  background: linear-gradient(90deg, #eceff5 25%, #f6f7fb 50%, #eceff5 75%);
+  background-size: 200% 100%; animation: shimmer 1.2s infinite linear;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-row { animation: none; } }
+
+.alerts-list { margin-top: 1.5rem; }
+.login-form { max-width: 560px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.login-form .hint { grid-column: 1 / -1; }
+.editing-note { grid-column: 1 / -1; font-weight: 600; color: var(--primary-dark); }
+
+/* 7. Small screens (media queries = rules that apply only below a width) */
+@media (max-width: 900px) {
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .container { padding-inline: 0.9rem; }
+  main.container { padding-block: 1rem 2rem; gap: 1rem; }
+  .card { padding: 1.1rem; }
+  /* Two narrow columns still fit a phone (From | To, Passengers | Cabin...), keeping the form short. */
+  .form-grid { gap: 0.75rem; }
+  /* The last field, when it would sit alone in its row, takes the full width (long select text fits). */
+  .form-grid > .field:nth-child(odd):nth-last-child(2) { grid-column: 1 / -1; }
+  .login-form { grid-template-columns: 1fr; }
+  .form-actions button { flex: 1; }
+  .header-badge { display: none; }
+
+  /* Tables become a stack of cards: each row is a card, each cell shows its column name
+     (taken from the cell's data-label attribute) on the left. */
+  .table-wrap { border: none; overflow: visible; }
+  .data-table thead { display: none; }
+  .data-table, .data-table tbody, .data-table tr, .data-table td { display: block; width: 100%; }
+  .data-table tr {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    margin-bottom: 0.75rem; padding: 0.4rem 0.9rem; background: var(--surface);
+  }
+  .data-table td {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    padding: 0.45rem 0; border-bottom: 1px solid #eef1f6; text-align: right;
+  }
+  .data-table tbody tr td:last-child { border-bottom: none; }
+  .data-table td::before {
+    content: attr(data-label); font-size: 0.8rem; font-weight: 600; color: var(--muted); text-align: left;
+  }
+  .data-table td .time, .data-table td .date { display: inline; margin-left: 0.4rem; }
+  .row-actions { justify-content: flex-end; }
+  .pager { width: 100%; }
+  .pager button { flex: 1; }
+}
+
+@media (max-width: 360px) {
+  .form-grid { grid-template-columns: 1fr; }
+}

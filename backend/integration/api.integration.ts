@@ -53,6 +53,15 @@ after(async () => {
 
 // ---------- Search (public: no login needed) ----------
 
+test('GET /api/airports: every seeded airport, sorted by city (for the From/To dropdowns)', async () => {
+  const { status, body } = await call('GET', '/api/airports');
+  assert.equal(status, 200);
+  assert.equal(body.airports.length, 10, 'the seed has 10 airports');
+  assert.deepEqual(body.airports.find((a: { code: string }) => a.code === 'MNL'), { code: 'MNL', city: 'Manila' });
+  const cities = body.airports.map((a: { city: string }) => a.city);
+  assert.deepEqual(cities, [...cities].sort((x: string, y: string) => x.localeCompare(y)));
+});
+
 test('GET /api/flights: seeded route -> 200 with results and paging numbers', async () => {
   const { status, body } = await call('GET', '/api/flights?origin=MNL&destination=SIN&date=2027-01-05');
   assert.equal(status, 200);

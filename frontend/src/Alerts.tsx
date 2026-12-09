@@ -5,6 +5,8 @@ import {
   listAlerts, createAlert, updateAlert, setAlertActive, deleteAlert, alertToForm,
   type Alert, type AlertForm, type AlertListOutcome, type AlertOutcome,
 } from './alertsApi.ts';
+import { Field, AirportSelect } from './Field.tsx';
+import type { Airport } from './airportsApi.ts';
 
 // Starting values: a route and dates inside the fictional seed data.
 const EMPTY: AlertForm = {
@@ -12,7 +14,8 @@ const EMPTY: AlertForm = {
   passengers: '1', maxPoints: '', cabin: '',
 };
 
-export function Alerts() {
+// airports: the From/To dropdown list, loaded once by App (null = not loaded: plain inputs instead).
+export function Alerts({ airports }: { airports: Airport[] | null }) {
   const [list, setList] = useState<AlertListOutcome | { kind: 'loading' }>({ kind: 'loading' });
   const [form, setForm] = useState<AlertForm>(EMPTY);
   const [editingId, setEditingId] = useState<number | null>(null); // null = the form creates a new alert
@@ -60,33 +63,44 @@ export function Alerts() {
     (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [name]: e.target.value });
 
   const fieldErrors = outcome?.kind === 'invalid' ? outcome.errors : {};
-  const errorFor = (name: string) =>
-    fieldErrors[name] && <span style={{ color: 'crimson' }}> {name} {fieldErrors[name]}</span>;
 
   return (
+    // Drawn by App only when logged in; the API also refuses alert requests without a login (401).
     <div>
-      {/* Drawn by App only when logged in; the API also refuses alert requests without a login (401). */}
-      <p style={{ color: '#666' }}>Your alerts: only your account can see or change them.</p>
-
-      <form onSubmit={onSubmit} noValidate style={{ display: 'grid', gap: '0.5rem', maxWidth: 420 }}>
-        <label>From <input value={form.origin} onChange={update('origin')} />{errorFor('origin')}</label>
-        <label>To <input value={form.destination} onChange={update('destination')} />{errorFor('destination')}</label>
-        <label>Departing from <input type="date" value={form.departFrom} onChange={update('departFrom')} />{errorFor('departFrom')}</label>
-        <label>Departing until <input type="date" value={form.departTo} onChange={update('departTo')} />{errorFor('departTo')}</label>
-        <label>Passengers <input type="number" value={form.passengers} onChange={update('passengers')} />{errorFor('passengers')}</label>
-        <label>Max points <input type="number" value={form.maxPoints} onChange={update('maxPoints')} />{errorFor('maxPoints')}</label>
-        <label>Cabin{' '}
+      <form className="form-grid" onSubmit={onSubmit} noValidate>
+        {editingId !== null && <p className="editing-note">Editing an alert: change the fields, then Save changes.</p>}
+        <Field label="From" error={fieldErrors.origin}>
+          <AirportSelect airports={airports} value={form.origin} onChange={update('origin')} />
+        </Field>
+        <Field label="To" error={fieldErrors.destination}>
+          <AirportSelect airports={airports} value={form.destination} onChange={update('destination')} />
+        </Field>
+        <Field label="Departing from" error={fieldErrors.departFrom}>
+          <input type="date" value={form.departFrom} onChange={update('departFrom')} />
+        </Field>
+        <Field label="Departing until" error={fieldErrors.departTo}>
+          <input type="date" value={form.departTo} onChange={update('departTo')} />
+        </Field>
+        <Field label="Passengers" error={fieldErrors.passengers}>
+          <input type="number" min={1} max={9} value={form.passengers} onChange={update('passengers')} />
+        </Field>
+        <Field label="Max points" error={fieldErrors.maxPoints}>
+          <input type="number" value={form.maxPoints} onChange={update('maxPoints')} placeholder="No limit" />
+        </Field>
+        <Field label="Cabin" error={fieldErrors.cabin}>
           <select value={form.cabin} onChange={update('cabin')}>
-            <option value="">Any</option>
+            <option value="">Any cabin</option>
             <option value="economy">Economy</option>
             <option value="premium_economy">Premium economy</option>
             <option value="business">Business</option>
             <option value="first">First</option>
-          </select>{errorFor('cabin')}
-        </label>
-        {errorFor('body')}
-        <div>
-          <button type="submit" disabled={busy}>{editingId === null ? 'Create alert' : 'Save changes'}</button>{' '}
+          </select>
+        </Field>
+        <div className="form-actions">
+          {fieldErrors.body && <span className="field-error">{fieldErrors.body}</span>}
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? 'Saving…' : editingId === null ? 'Create alert' : 'Save changes'}
+          </button>
           {editingId !== null && (
             <button type="button" disabled={busy} onClick={() => { setEditingId(null); setForm(EMPTY); setOutcome(null); }}>
               Cancel edit
@@ -95,39 +109,62 @@ export function Alerts() {
         </div>
       </form>
 
-      {outcome?.kind === 'invalid' && <p style={{ color: 'crimson' }}>Please fix the fields marked above.</p>}
-      {outcome?.kind === 'failed' && <p style={{ color: 'crimson' }}>❌ {outcome.message}</p>}
+      <div className="alerts-list">
+        {outcome?.kind === 'invalid' && (
+          <div className="banner error" role="alert">Some fields need fixing: see the messages in red above.</div>
+        )}
+        {outcome?.kind === 'failed' && <div className="banner error" role="alert">{outcome.message}</div>}
 
-      <div style={{ marginTop: '1rem' }}>
-        {list.kind === 'loading' && <p>Loading alerts…</p>}
-        {list.kind === 'failed' && <p style={{ color: 'crimson' }}>❌ {list.message}</p>}
-        {list.kind === 'ok' && list.alerts.length === 0 && <p>No alerts yet. Create one above.</p>}
+        {list.kind === 'loading' && <div className="skeleton"><div className="skeleton-row" /><div className="skeleton-row" /></div>}
+        {list.kind === 'failed' && (
+          <div className="banner error" role="alert">
+            <span>{list.message}</span>
+            <button className="small" onClick={reload}>Try again</button>
+          </div>
+        )}
+        {list.kind === 'ok' && list.alerts.length === 0 && (
+          <div className="empty-state">
+            <span className="icon" aria-hidden="true">🔔</span>
+            <strong>No alerts yet</strong>
+            <span className="muted">Fill in the form above and press Create alert.</span>
+          </div>
+        )}
         {list.kind === 'ok' && list.alerts.length > 0 && (
-          <table cellPadding={6} style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr><th>Route</th><th>Departing</th><th>Passengers</th><th>Max points</th><th>Cabin</th><th>Status</th><th></th></tr>
-            </thead>
-            <tbody>
-              {list.alerts.map((a) => (
-                // key: the database id is unique and never changes, the ideal key.
-                <tr key={a.id} style={{ opacity: a.active ? 1 : 0.5 }}>
-                  <td>{a.origin} → {a.destination}</td>
-                  <td>{a.departFrom === a.departTo ? a.departFrom : `${a.departFrom} to ${a.departTo}`}</td>
-                  <td>{a.passengers}</td>
-                  <td>{a.maxPoints === null ? 'any' : a.maxPoints.toLocaleString()}</td>
-                  <td>{a.cabin === null ? 'any' : a.cabin.replace('_', ' ')}</td>
-                  <td>{a.active ? 'Active' : 'Paused'}</td>
-                  <td>
-                    <button disabled={busy} onClick={() => run(() => setAlertActive(a.id, !a.active))}>
-                      {a.active ? 'Pause' : 'Resume'}
-                    </button>{' '}
-                    <button disabled={busy} onClick={() => startEdit(a)}>Edit</button>{' '}
-                    <button disabled={busy} onClick={() => onDelete(a)}>Delete</button>
-                  </td>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Route</th><th>Departing</th><th className="num">Passengers</th><th className="num">Max points</th>
+                  <th>Cabin</th><th>Status</th><th><span className="visually-hidden">Actions</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {list.alerts.map((a) => (
+                  // key: the database id is unique and never changes, the ideal key.
+                  <tr key={a.id} className={a.active ? '' : 'paused'}>
+                    <td data-label="Route"><strong>{a.origin} → {a.destination}</strong></td>
+                    <td data-label="Departing">{a.departFrom === a.departTo ? a.departFrom : `${a.departFrom} to ${a.departTo}`}</td>
+                    <td data-label="Passengers" className="num">{a.passengers}</td>
+                    <td data-label="Max points" className="num">{a.maxPoints === null ? 'No limit' : a.maxPoints.toLocaleString()}</td>
+                    <td data-label="Cabin">
+                      {a.cabin === null ? <span className="tag">Any</span> : <span className={`tag ${a.cabin}`}>{a.cabin.replace('_', ' ')}</span>}
+                    </td>
+                    <td data-label="Status"><span className={`tag ${a.active ? 'active' : 'paused'}`}>{a.active ? 'Active' : 'Paused'}</span></td>
+                    <td data-label="Actions">
+                      <div className="row-actions">
+                        <button className={a.active ? 'small' : 'small primary resume'} disabled={busy}
+                          onClick={() => run(() => setAlertActive(a.id, !a.active))}>
+                          {a.active ? 'Pause' : 'Resume'}
+                        </button>
+                        <button className="small" disabled={busy} onClick={() => startEdit(a)}>Edit</button>
+                        <button className="small danger" disabled={busy} onClick={() => onDelete(a)}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>
