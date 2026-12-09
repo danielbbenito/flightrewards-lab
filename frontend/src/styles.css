@@ -16,6 +16,13 @@
   --success: #186b43;      /* darker than F1's #1e7d4f: 4.5:1 was only just enough on the pale green */
   --success-soft: #e3f5ec;
   --warning-soft: #fff4dc;
+  /* F4 brand touch (family resemblance with Daniel's portfolio): gold accents. Contrast measured:
+     --gold on the dark header 8.1:1; --gold-ring on white 4.7:1 / on the page 4.3:1 (rings need 3:1);
+     --gold-text on white 5.9:1 (text needs 4.5:1). Plain --gold on white is only 2:1, so never use it there. */
+  --gold: #e2b04a;
+  --gold-ring: #9a6a00;
+  --gold-text: #8a5a10;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace; /* built-in fonts, nothing to download */
   --radius: 10px;
   --shadow: 0 1px 2px rgba(23, 32, 58, 0.06), 0 4px 16px rgba(23, 32, 58, 0.06);
   --space: 1rem;
@@ -26,7 +33,14 @@
 
 /* 2. Base */
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); }
+/* Faint 32 px grid on the page background only (two 1 px line gradients); cards stay plain white. */
+body {
+  margin: 0; background-color: var(--bg);
+  background-image:
+    linear-gradient(rgba(23, 32, 58, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 32, 58, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
 h1, h2, h3, p { margin: 0; }
 h2 { font-size: 1.25rem; }
 .muted { color: var(--muted); }
@@ -38,12 +52,12 @@ h2 { font-size: 1.25rem; }
 }
 
 /* 3. Layout */
-.app-header { background: var(--ink); color: #fff; }
+.app-header { background: var(--ink); color: #fff; border-bottom: 3px solid var(--gold); }
 .app-header .container { display: flex; align-items: center; gap: var(--space); padding-block: 0.85rem; }
 .brand { display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; font-weight: 700; }
 .brand-mark {
   display: grid; place-items: center; width: 2rem; height: 2rem;
-  border-radius: 8px; background: var(--primary); font-size: 1.05rem;
+  border-radius: 8px; background: var(--gold); color: var(--ink); font-size: 1.05rem;
 }
 .header-badge {
   font-size: 0.75rem; padding: 0.15rem 0.55rem; border-radius: 999px;
@@ -66,6 +80,13 @@ main.container > * { min-width: 0; }
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.5rem;
 }
 .card-header { margin-bottom: 1.25rem; display: grid; gap: 0.2rem; }
+/* Small monospace section label above a card's title ("01 · SEARCH"). aria-hidden in the JSX:
+   decoration only, the h2 already names the section for screen readers. */
+.eyebrow {
+  font-family: var(--mono); font-size: 0.75rem; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-text);
+}
+#results > .eyebrow { margin-bottom: 0.75rem; }
 
 /* 4. Forms + buttons */
 .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
@@ -101,13 +122,13 @@ button.danger-solid { background: var(--danger); border-color: var(--danger); co
 button.danger-solid:hover:not(:disabled) { background: #a5301f; border-color: #a5301f; }
 
 /* Keyboard users see where they are (mouse clicks don't show the ring). */
-/* Ring colour must stand out 3:1 from what's around it: primary blue on light areas, light blue on the dark header. */
-:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
-.app-header :focus-visible { outline-color: #8aa2ff; }
+/* Ring colour must stand out 3:1 from what's around it: dark gold on light areas, bright gold on the dark header (F4). */
+:focus-visible { outline: 3px solid var(--gold-ring); outline-offset: 2px; }
+.app-header :focus-visible { outline-color: var(--gold); }
 /* Things focused by code (results section, headings, messages): no ring after a mouse click... */
 [tabindex="-1"]:focus { outline: none; }
 /* ...but a keyboard user who pressed Next / Delete needs to see where focus went (F2 gap, fixed in F3). */
-.results-title:focus-visible, .banner:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.results-title:focus-visible, .banner:focus-visible { outline: 3px solid var(--gold-ring); outline-offset: 2px; border-radius: 4px; }
 
 /* "Skip to results": off screen until a keyboard user tabs to it, then shown top-left. */
 .skip-link {

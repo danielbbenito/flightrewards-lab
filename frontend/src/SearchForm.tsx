@@ -29,6 +29,7 @@ export function SearchForm({ form, errors, airports, loading, onChange, onSubmit
   return (
     <section className="card" aria-labelledby="search-title">
       <div className="card-header">
+        <p className="eyebrow" aria-hidden="true">01 · Search</p>
         <h2 id="search-title">Search reward flights</h2>
         <p className="muted">Fictional seats and points for early 2027 (from 1 January). Times are UTC.</p>
       </div>

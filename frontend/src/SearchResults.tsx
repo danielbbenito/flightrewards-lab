@@ -29,6 +29,7 @@ export function SearchResults({ status, submitted, onPage, onRetry, headingRef }
     <section id="results" className="card" tabIndex={-1} aria-label="Search results" aria-busy={loading}>
       {/* aria-live: screen readers read out changes to this (hidden) sentence. */}
       <p className="visually-hidden" aria-live="polite">{announcement}</p>
+      <p className="eyebrow" aria-hidden="true">02 · Results</p>
       {status.kind === 'idle' && (
         <div className="empty-state">
           <span className="icon" aria-hidden="true">🔎</span>

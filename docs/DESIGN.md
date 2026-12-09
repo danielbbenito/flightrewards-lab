@@ -7,15 +7,17 @@ One page for a developer or designer picking up the FlightRewards Lab UI. Everyt
 |---|---|---|
 | `--ink` | #17203a | main text, header background |
 | `--muted` | #5d6880 | labels, secondary text, greyed (paused) rows |
-| `--bg` / `--surface` | #f3f5fa / #ffffff | page / cards |
+| `--bg` / `--surface` | #f3f5fa / #ffffff | page (with a faint 32 px grid) / cards (plain white) |
 | `--border` | #dfe4ee | card, input and table lines |
-| `--primary` / `--primary-dark` / `--primary-soft` | #2f4fd8 / #233db0 / #e8edff | main buttons, focus ring, business tag |
+| `--primary` / `--primary-dark` / `--primary-soft` | #2f4fd8 / #233db0 / #e8edff | main buttons, links, business tag |
+| `--gold` / `--gold-ring` / `--gold-text` | #e2b04a / #9a6a00 / #8a5a10 | F4 brand touch: header bar, logo and header focus ring (8.1:1 on the header) / focus ring on light areas (4.7:1 on white) / section labels (5.9:1 on white). Plain `--gold` on white is 2:1: never there. |
+| `--mono` | built-in monospace stack | section labels (`01 · SEARCH`), nothing downloaded |
 | `--danger` / `--danger-soft` | #c0392b / #fdecea | errors, delete |
 | `--success` / `--success-soft` | #186b43 / #e3f5ec | "done" messages, active tag |
 | `--radius` | 10px (inputs and buttons 8px) | cards, banners, tables |
 | `--space` | 1rem | base gap |
 
-Type: system font stack, body 1rem/1.5, card titles 1.25rem, labels 0.85rem 600 muted. Every text/background pair is at least 4.5:1, focus rings at least 3:1 (measured in F2).
+Type: system font stack, body 1rem/1.5, card titles 1.25rem, labels 0.85rem 600 muted. Every text/background pair is at least 4.5:1, focus rings at least 3:1 (measured in F2, gold colours measured again in F4). Section labels are `aria-hidden`: decoration, the card's h2 names the section.
 
 ## Layout
 - Content max 1100px, centred. Cards stacked with a 1.5rem gap: search → results → alerts.

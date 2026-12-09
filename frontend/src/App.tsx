@@ -101,6 +101,7 @@ export function App() {
         {/* Alerts are private: only drawn when logged in. Search above stays public. */}
         <section className="card" aria-labelledby="alerts-title">
           <div className="card-header">
+            <p className="eyebrow" aria-hidden="true">03 · Alerts</p>
             <h2 id="alerts-title">Flight alerts</h2>
             <p className="muted">Save a route and date range; your alerts are private to your account.</p>
           </div>

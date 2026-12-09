@@ -9,7 +9,7 @@ One phase per session. If this session already finished a phase, stop and tell D
 
 ## 1. Load only what you need
 - Read `CLAUDE.md` (auto-loaded) and `docs/PROGRESS.md` (current phase + next step).
-- Read only the `docs/PROJECT_BRIEF.md` section for this phase, and only the source files this phase touches. No codebase tours, no web research unless a fact is genuinely unknown.
+- Read only the source files this phase touches (plus CLAUDE.md and docs/PROGRESS.md). No codebase tours, no web research unless a fact is genuinely unknown.
 
 ## 2. Plan before code (big tasks only)
 For a phase or anything touching 3+ files, write a short plan first and get Daniel's OK:
