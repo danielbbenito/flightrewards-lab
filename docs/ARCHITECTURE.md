@@ -131,17 +131,23 @@ flightrewards-lab/
     ├── Dockerfile
     ├── vite.config.ts        # includes the /api proxy to http://api:3000
     └── src/
-        ├── main.tsx, App.tsx # App = search form + results + status   [built]
-        ├── searchApi.ts      # fetch /api/flights + pure helpers; searchApi.test.ts next to it   [built]
-        ├── Alerts.tsx        # alert form + list (create/edit/pause/delete)   [built]
+        ├── main.tsx, App.tsx # App = the page: search/login/airport state + requests; wires the pieces   [built, split F3]
+        ├── AppHeader.tsx     # skip link, brand, fictional-data badge, email + Log out   [F3]
+        ├── SearchForm.tsx    # search fields + button (no state of its own)   [F3]
+        ├── SearchResults.tsx # idle/loading/invalid/failed/empty/table, pager, live announcement   [F3]
+        ├── searchApi.ts      # fetch /api/flights + pure helpers (pageCount); searchApi.test.ts next to it   [built]
+        ├── Alerts.tsx        # alert state + requests + keyboard focus; draws AlertForm + AlertList   [built, split F3]
+        ├── AlertForm.tsx     # create/edit form (no state of its own)   [F3]
+        ├── AlertList.tsx     # alerts table, row buttons, inline "Delete?" question   [F3]
         ├── alertsApi.ts      # fetch /api/alerts + pure helpers; alertsApi.test.ts   [built]
         ├── Login.tsx         # log in / create account form   [built]
         ├── authApi.ts        # fetch /api/auth/* + pure helpers; authApi.test.ts   [built]
-        ├── Field.tsx         # label + input + its API error; AirportSelect (From/To dropdown)   [built F1]
+        ├── Field.tsx         # Field (label + input + API error), AirportSelect, RouteFields, CabinSelect   [built F1, F3]
         ├── airportsApi.ts    # fetch /api/airports + pure helpers; airportsApi.test.ts   [built F1]
-        ├── styles.css        # the whole look: variables, layout, forms, tables, states, phone rules   [built F1]
-        └── components/       # only if files get too big to read
+        └── styles.css        # the whole look: variables, layout, forms, tables, states, phone rules   [built F1]
 ```
+
+**Frontend rule (F3):** the two "owner" components (`App`, `Alerts`) hold state, make requests and move keyboard focus; every other component only draws what it gets as props and reports clicks/changes through callback props. Files stay flat in `src/` (no `components/` folder: 14 files is still easy to scan). UI handoff notes: `docs/DESIGN.md`.
 
 Two backend layers, not three: `routes/` (HTTP) and `services/` (rules + SQL). A separate repository layer only earns its place if services get large or SQL needs to be shared, and that call gets made with evidence, not up front.
 
