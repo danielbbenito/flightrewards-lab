@@ -1,34 +1,63 @@
 # FlightRewards Lab: Reward Flight Search & Alert Manager
 
-A practice full-stack app for searching **fictional** reward-flight seats and managing flight alerts.
-React (Vite) → Node.js + Express API → PostgreSQL, all started by Docker Compose.
+[![CI](https://github.com/danielbbenito/flightrewards-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/danielbbenito/flightrewards-lab/actions/workflows/ci.yml)
+
+A full-stack app for searching **fictional** reward-flight seats and managing flight alerts.
+React (Vite) → Node.js + Express API (TypeScript) → PostgreSQL, all started by one Docker Compose command.
 
 > Practice project on made-up data. Not affiliated with any real airline or reward-flight service.
 
-> **Accounts:** search is public; alerts need an account (create one on the page with any made-up
-> email). Each user sees and changes only their own alerts. The old demo user (`demo@example.test`)
-> from Phase 6 still exists with its alerts, but has no password, so nobody can log in as it.
-> Local-development settings: the session cookie has no `Secure` flag (that needs HTTPS) and login
-> has no rate limit yet. Don't expose this app to the internet as-is.
+![Search results on desktop](docs/screenshots/search-results.png)
 
-## Requirements
-- Docker Desktop (running)
-- Node.js 26 + npm. Only needed to run the type checks and tests from your PC; the app itself runs in Docker.
+## Features
+- **Search** by route and date, with passengers, cabin and max points filters, 4 sort orders and pagination.
+  Clear loading, empty, error and "fix these fields" states. From/To only offer routes that exist.
+- **Accounts + flight alerts:** register / log in (session cookie), then create, edit, pause, resume
+  and delete alerts. Each user sees and changes only their own alerts.
+- **Validation on the server:** bad input gets 400 with one message per field, shown next to that field.
+- **Unreliable partner API:** a fake partner airline service that the api calls with a 2 s timeout and
+  retries; failures become clean 502/504 answers instead of crashes.
+- **Accessible, responsive UI:** real labels, linked error messages, deliberate keyboard focus,
+  screen-reader announcements; tables turn into cards on phones. Notes in [docs/DESIGN.md](docs/DESIGN.md).
 
-## Start it (from a fresh clone)
-All commands run in **normal PowerShell**, from the **project root** (the folder with `docker-compose.yml`).
+| Field errors (400) | Alerts | Phone (375 px) |
+|---|---|---|
+| ![Field errors](docs/screenshots/field-errors.png) | ![Alerts list with a paused alert](docs/screenshots/alerts.png) | ![Phone layout](docs/screenshots/phone.png) |
 
-1. Create your settings file from the template, then change `POSTGRES_PASSWORD` in `.env`:
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-2. Build and start the four containers (db, api, web, and `partner`: a fake partner airline the api calls):
-   ```powershell
-   docker compose up -d --build
-   ```
-   On its first start the api creates the tables (migrations) and loads the seed data (10 airports,
-   2,880 flights). Later starts skip the seed if data already exists.
-3. Open http://localhost:5173. Try MNL → SIN on 2027-01-05 (the seed has flights for the 60 days from 2027-01-01).
+## Run it (one command)
+Needs Docker Desktop running. From the project root (the folder with `docker-compose.yml`), in normal PowerShell:
+```powershell
+docker compose up -d --build
+```
+Then open http://localhost:5173 and try **MNL → SIN on 2027-01-05** (the seed has flights for the 60 days
+from 2027-01-01). Create an account with any made-up email to use alerts.
+
+This starts four containers: db (Postgres), api, web, and `partner` (the fake partner airline). On its
+first start the api creates the tables (migrations) and loads the seed data (10 airports, 2,880 flights).
+No `.env` file is needed: `docker-compose.yml` has local-practice fallbacks. To use your own database
+password, copy `.env.example` to `.env` and change it before the first start.
+
+Every push is checked by GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)): a clean
+machine runs that same command, then the type checks, unit tests and integration tests.
+
+> **Local only:** the session cookie has no `Secure` flag (that needs HTTPS) and login has no rate
+> limit yet. Don't expose this app to the internet as-is.
+
+## Key decisions
+- **Parameterized SQL** (`pg` placeholders) everywhere; sort order comes from an allow-list, never from the request text.
+- **Plain SQL migrations + a deterministic seed** (fixed dates and random seed), so every clone has the same data.
+- **Sessions in Postgres** (random token, only its hash stored) with an httpOnly cookie; passwords hashed with scrypt. Someone else's alert id answers 404, not 403.
+- **Partner calls fail safely:** timeout, retries only on errors worth retrying, bad data skipped and counted.
+- **Few dependencies:** Express, `pg`, React, Vite. Tests use Node's built-in `node --test`.
+
+## Known limitations / next steps
+- No alert matching yet (alerts are stored, nothing notifies you when seats appear).
+- Partner seats have no UI and nothing is cached; no circuit breaker for a partner that keeps failing.
+- No login rate limit or HTTPS setup (see "Local only" above).
+- UI gaps are listed in [docs/DESIGN.md](docs/DESIGN.md) ("Known, not fixed"), e.g. tall result cards on phones.
+
+## Requirements (for the tests)
+Node.js 26 + npm, only to run the type checks and tests from your PC; the app itself runs in Docker.
 
 The API is also reachable directly, e.g. http://localhost:3000/api/health.
 
@@ -73,6 +102,7 @@ Bad input gets 400 with one message per field. Unexpected failures get 500 with 
 ## Where things live
 ```
 docker-compose.yml          the four services, network, data volume
+.github/workflows/ci.yml    GitHub Actions: fresh machine → compose up → verify script
 backend/migrations/         SQL that creates the tables, applied in order once
 backend/src/server.ts       routes + the error handler
 backend/src/flights/        search validation + SQL builder (+ unit tests)
