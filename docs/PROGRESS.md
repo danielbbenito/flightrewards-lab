@@ -3,9 +3,17 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Pivot (2026-12-09): UI first, studying paused
-Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1–F3 and S1 done. Next step: Daniel adds screenshots + pushes; confirm the first GitHub Actions run is green; record OBS walkthrough; send the email in `docs/SUBMISSION.md`. Phase 12 only if time.**
+Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1–F4 and S1 done. Next step: Daniel deletes `docs/SUBMISSION.md` (he writes his own email; a draft shouldn't sit in the public repo), takes the 4 README screenshots (after F4, so they show the final look), pushes; confirm the first GitHub Actions run is green; record OBS walkthrough; send his email. Phase 12 only if time.**
 
-## Last built phase: S1 — Submission-ready (built 2026-12-09, branch `phase-s1-submission`)
+## Last built phase: F4 — Brand touch (built 2026-12-09, branch `phase-f4-brand`)
+
+**Built** (no new dependencies, no behaviour change): family resemblance with Daniel's portfolio, not a restyle. `styles.css`: `--gold` / `--gold-ring` / `--gold-text` / `--mono` variables; gold bar under the dark header; gold logo square; focus rings gold (dark gold on light areas, bright gold in the header); faint 32 px grid on the page background only (cards stay white); `.eyebrow` monospace section labels. `SearchForm.tsx`, `SearchResults.tsx`, `App.tsx`: `01 · Search`, `02 · Results`, `03 · Alerts` (`aria-hidden`: the h2 already names each section). `docs/DESIGN.md` tokens updated.
+
+**Verified (2026-12-09):** contrast measured (script): gold on header 8.08:1, dark-gold ring 4.73:1 on white / 4.34:1 on the page (needs 3:1), label text 5.91:1 on white (needs 4.5:1); plain gold on white 1.99:1, so it is never used there. `verify.ps1` All checks passed (backend + frontend unit, 18 integration, 4 services). Browser pane: desktop MNL→SIN results with the new look; 12 passengers → 400, gold ring on the invalid Passengers field; 375 px: no sideways scroll (375/375), gold ring on Log out in the header.
+
+**Not checked:** a real screen reader skipping the labels (`aria-hidden`, standard behaviour).
+
+## Previous phase: S1 — Submission-ready (built 2026-12-09, branch `phase-s1-submission`)
 
 **Built** (no new dependencies): `docker-compose.yml` fallbacks `${NAME:-fallback}` so a fresh clone needs no `.env` (`.env.example` now optional); `.github/workflows/ci.yml` (GitHub Actions: clean Ubuntu → `docker compose up -d --build` → wait for health → `pwsh ./scripts/verify.ps1`); `verify.ps1` path `backend/package.json` (forward slash, works on Linux too); README rewritten at the top (CI badge, features, screenshot slots, one-command run, key decisions, known limitations); `docs/SUBMISSION.md` (email draft). Decision: no hosted live demo (cookie not `Secure`, no login rate limit, no paid cloud).
 
@@ -75,6 +83,7 @@ Daniel's call: finish the project + a polished UI/front end ASAP for his job sub
 | F2 Accessibility + UX | 2026-12-09 | See "F2" above. |
 | F3 Structure + critique | 2026-12-09 | See "F3" above. |
 | S1 Submission-ready | 2026-12-09 | See "S1" above. |
+| F4 Brand touch | 2026-12-09 | See "F4" above. |
 | Workflow | 2026-12-04 | `/phase` skill, `scripts/verify.ps1` (typechecks, tests, services running (4 since Phase 10), health), one phase per session. |
 
 ## Decisions
