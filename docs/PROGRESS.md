@@ -2,8 +2,12 @@
 
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
-## Current phase: 10 — Simulated external flight API (built 2026-12-08, branch `phase-10-external-api`)
-Next step: Daniel's hands-on (below), then debugging drill 14a in a new session, then Phase 12.
+## Pivot (2026-12-09): UI first, studying paused
+Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **Next step: UI phases F1–F3 (see Roadmap), in a new session.** Phase 12 moves after the UI, only if time.
+
+**Paused study (resume here):** debugging drill 14a, run 2026-12-09 on a throwaway branch `drill-14a` (discarded; no code changes kept). Bug 1 (SQL, search) and bug 2 (API, alert PATCH) found and fixed by Daniel with hints, `verify.ps1` All checks passed after each. Bug 3 (React, pagination ticket) not started; Claude has the details. Daniel also asked for a plain-language rewrite of cheat sheet §12.
+
+## Last built phase: 10 — Simulated external flight API (built 2026-12-08, merged)
 
 **Built** (no new dependencies: Node's `fetch` + `AbortSignal.timeout`):
 - `backend/src/partner/server.ts`: FAKE partner airline (fictional), its own Compose service `partner` (same image as api, `command:` override, no `ports:`). `GET /availability?flight=&date=` in ITS format (`cabinCode`, `seatsLeft`, `pointsCost` as text); `fault=slow` (5 s), `error` (503), `bad` (+2 nonsense fares).
@@ -54,7 +58,7 @@ Next step: Daniel's hands-on (below), then debugging drill 14a in a new session,
 | 10 | Simulated external flight API (timeouts, validation, retries) | B |
 | 14a | First debugging drill (moved earlier 2026-12-08, Daniel's choice, for confidence): a few planted bugs across api/SQL/React; Daniel finds them using the cheat sheet §0 + logs before getting answers | — |
 | 12 | Reporting with JOIN / GROUP BY / aggregates | B |
-| F1–F3 | Front-end/UI focus (decided 2026-12-08, starts after the backend phases 8, 10, 12): CSS layout + responsive design; accessibility + form/state UX; component structure + design critique/handoff. Exact split planned when we get there. | — |
+| F1–F3 | Front-end/UI focus (decided 2026-12-08; moved to NEXT on 2026-12-09, before Phase 12): CSS layout + responsive design; accessibility + form/state UX; component structure + design critique/handoff. Exact split planned when we get there. | — |
 | 14 | Debugging drills (planted defects) | — |
 | 15 | Full technical defence | — |
 | 16 | Timed 5-hour mock on an unfamiliar spec | — |
