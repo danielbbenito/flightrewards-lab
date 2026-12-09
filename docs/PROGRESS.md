@@ -3,9 +3,24 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Pivot (2026-12-09): UI first, studying paused
-Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1 and F2 done (F2 below). Next step: decide with Daniel what's next (more UI polish, or submit), in a new session.** Phase 12 moves after the UI, only if time.
+Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1, F2, F3 done (F3 below). Next step (new session): get ready to submit (README check, fresh-clone run, screenshots, short summary), or Phase 12 if time.**
 
-## Last built phase: F2 — Accessibility + form/state UX (built 2026-12-09, branch `phase-f2-ux`)
+## Last built phase: F3 — Component structure + design critique (built 2026-12-09, branch `phase-f3-structure`)
+
+**Built** (no new dependencies, no API/DB changes):
+- Split `App.tsx` (254 → 101 lines) into `AppHeader.tsx`, `SearchForm.tsx`, `SearchResults.tsx`; `Alerts.tsx` (222 → 136) into `AlertForm.tsx`, `AlertList.tsx`. Rule: `App` and `Alerts` own state, requests and focus; the rest only draw props and report through callbacks. `ref` passed as a prop (React 19) so owners can still focus fields inside children.
+- `Field.tsx`: `RouteFields` (From + To with the no-dead-end rule, was written twice) and `CabinSelect` (was written twice). `searchApi.ts`: `pageCount` (was `Math.ceil` ×3).
+- F2 gaps fixed: delete question on one line ("Delete?"; the group's aria-label keeps the route), focus ring on the results heading / success banner for keyboard users only.
+- Critique fixes: page no longer scrolls sideways at 1024 px (overflow kept in the card, cell padding 0.9 → 0.75rem, no breaking inside route/date/headers); pager hidden when there is 1 page; search button fills the empty 8th grid cell (desktop/tablet); `key`s on the two row-button groups stop "Edit" flashing red.
+- `docs/DESIGN.md`: handoff page (tokens, layout, component states, a11y rules, critique fixed / not fixed).
+
+**Verified (2026-12-09):** `pageCount` test failed first (export missing), then 11/11 in `searchApi.test.ts`. `verify.ps1` All checks passed twice; final run after all changes: 53 backend + 30 frontend unit, 18 integration, 4 services. Browser pane (logged in as `f1-screens@example.test`): From DXB clears To and offers only MNL; SIN→LHR keyboard Next → focus on "6 flights found" with a ring, mouse Previous → focus there with no ring; 12 passengers → 400, focus on Passengers with its error linked; MNL→SIN (5 results) → no pager; alert CEB→SIN created → edited (Edit by keyboard → focus on From; passengers 2 saved) → deleted by keyboard (Delete → Cancel focused, Shift+Tab → Yes, delete → success message focused); account back to its 2 alerts; Escape on the question → focus back on Delete. Widths measured: 1024 px table fits (917/917), page 1009 < 1024; 768 px button beside Sort by (same bottom); 375 px no sideways scroll, button full width, delete question fits in the card.
+
+**Not checked:** real screen reader; login form after the split (unchanged file, typecheck only).
+
+**Gaps:** see `docs/DESIGN.md` "Known, not fixed" (phone To dropdown cuts long names, tall phone result cards, the results "fix fields" banner stays until the next search).
+
+## Previous phase: F2 — Accessibility + form/state UX (built 2026-12-09, merged)
 
 **Built** (no new dependencies):
 - **No dead-end routes:** `GET /api/airports` (`server.ts`) now gives each airport `destinations` (codes it has flights to, `ARRAY(SELECT DISTINCT …)` over `flights`). `airportsApi.ts`: `destinationsFor` (To list for a From) + `keepDestination` (clear To if the new From doesn't fly there). Used in both the search and alert forms.
@@ -52,6 +67,7 @@ Daniel's call: finish the project + a polished UI/front end ASAP for his job sub
 | 10 External API | 2026-12-08 | See "Phase 10" above. |
 | F1 Polished UI | 2026-12-09 | `styles.css` (one plain CSS file: variables, cards, form grid, tables → cards on phones, skeleton/error/empty states), `Field.tsx`, header with Log out, From/To dropdowns from new `GET /api/airports`, greyed paused rows. `verify.ps1` passed; desktop + 375 px screenshots. |
 | F2 Accessibility + UX | 2026-12-09 | See "F2" above. |
+| F3 Structure + critique | 2026-12-09 | See "F3" above. |
 | Workflow | 2026-12-04 | `/phase` skill, `scripts/verify.ps1` (typechecks, tests, services running (4 since Phase 10), health), one phase per session. |
 
 ## Decisions

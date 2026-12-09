@@ -1,6 +1,10 @@
-// One labelled form field + its error from the API (400), shared by the search, alert and login forms.
+// Form building blocks shared by the search, alert and login forms:
+//   Field         one labelled field + its error from the API (400)
+//   AirportSelect a From/To dropdown (or a plain input if the airport list didn't load)
+//   RouteFields   From + To together, with the "To only offers real destinations" rule
+//   CabinSelect   the cabin dropdown
 import { cloneElement, useId, type ChangeEvent, type ReactElement } from 'react';
-import { airportLabel, type Airport } from './airportsApi.ts';
+import { airportLabel, destinationsFor, keepDestination, type Airport } from './airportsApi.ts';
 
 // The extra attributes Field adds to its input/select so screen readers connect label, field and error.
 type ControlProps = { id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string };
@@ -18,6 +22,49 @@ export function AirportSelect({ airports, value, onChange, ...control }: Control
     <select {...control} value={value} onChange={onChange}>
       <option value="">Choose an airport</option>
       {airports.map((a) => <option key={a.code} value={a.code}>{airportLabel(a)}</option>)}
+    </select>
+  );
+}
+
+// From + To. To only lists airports with flights from the chosen From; changing From clears a To
+// that no longer fits. onChange hands back both codes, so the parent does `setForm({ ...form, ...route })`.
+// <>…</> (fragment): returns two Fields without a wrapper element, so both sit directly in the form grid.
+export function RouteFields({ airports, origin, destination, errors, onChange }: {
+  airports: Airport[] | null;
+  origin: string;
+  destination: string;
+  errors: { origin?: string; destination?: string };
+  onChange: (route: { origin: string; destination: string }) => void;
+}) {
+  function onOrigin(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    const next = e.target.value;
+    onChange({ origin: next, destination: airports ? keepDestination(airports, next, destination) : destination });
+  }
+  return (
+    <>
+      <Field label="From" error={errors.origin}>
+        <AirportSelect airports={airports} value={origin} onChange={onOrigin} />
+      </Field>
+      <Field label="To" error={errors.destination}>
+        <AirportSelect airports={airports && destinationsFor(airports, origin)} value={destination}
+          onChange={(e) => onChange({ origin, destination: e.target.value })} />
+      </Field>
+    </>
+  );
+}
+
+// Cabin dropdown ('' = any cabin). The values are the API's cabin names.
+export function CabinSelect({ value, onChange, ...control }: ControlProps & {
+  value: string;
+  onChange: (e: ChangeEvent<HTMLSelectElement>) => void;
+}) {
+  return (
+    <select {...control} value={value} onChange={onChange}>
+      <option value="">Any cabin</option>
+      <option value="economy">Economy</option>
+      <option value="premium_economy">Premium economy</option>
+      <option value="business">Business</option>
+      <option value="first">First</option>
     </select>
   );
 }

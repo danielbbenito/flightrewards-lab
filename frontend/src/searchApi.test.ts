@@ -3,7 +3,7 @@
 // Only the two pure functions are tested here; the screen itself is checked in the browser.
 import { test } from 'node:test';          // Node built-in
 import assert from 'node:assert/strict';   // Node built-in
-import { toQueryString, readSearchResponse, type SearchForm } from './searchApi.ts'; // our code
+import { toQueryString, readSearchResponse, pageCount, type SearchForm } from './searchApi.ts'; // our code
 
 const form: SearchForm = {
   origin: ' mnl ', destination: 'SIN', date: '2027-01-05',
@@ -72,6 +72,14 @@ test("500 -> failed, showing the API's safe message", () => {
     readSearchResponse(500, { message: 'Search failed, please try again' }),
     { kind: 'failed', message: 'Search failed, please try again' },
   );
+});
+
+// ---------- pageCount: how many pages the pager shows ----------
+
+test('pageCount rounds up: a part-full last page is still a page', () => {
+  assert.equal(pageCount(6, 5), 2);  // 5 + 1
+  assert.equal(pageCount(10, 5), 2); // exactly full, no empty third page
+  assert.equal(pageCount(1, 5), 1);
 });
 
 test('unexpected body (e.g. a proxy error page) -> failed with a generic message', () => {

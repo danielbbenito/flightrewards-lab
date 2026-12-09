@@ -144,11 +144,11 @@ cd C:\Users\User\source\flightrewards-lab
 | `backend/src/db/migrate.ts`, `seed.ts` | Apply new migrations; fill the flight tables with fixed fictional data. |
 | `backend/src/flights/search.ts` | Flight search: checks the query string, builds the SQL (section 12). |
 | `backend/src/flights/search.test.ts` | Tests for `search.ts`. |
-| `frontend/src/App.tsx` | The search screen: form, status, results table (section 13). |
+| `frontend/src/App.tsx` | The page: search state + requests; puts `AppHeader`, `SearchForm`, `SearchResults` and the alerts card together (sections 13, 20). |
 | `frontend/src/searchApi.ts` | Calls `/api/flights` and sorts the answer into ok / invalid / failed. Tests in `searchApi.test.ts`. |
 | `backend/migrations/002_create_users_and_alerts.sql` | `users`, the demo user, `flight_alerts` (section 15). |
 | `backend/src/alerts/alerts.ts` | Alerts: checks the JSON body, builds INSERT/UPDATE SQL, maps DB refusals to 400. Tests in `alerts.test.ts`. |
-| `frontend/src/Alerts.tsx` | The alerts form and list. |
+| `frontend/src/Alerts.tsx` | Alert state + requests; draws `AlertForm.tsx` and `AlertList.tsx`. |
 | `frontend/src/alertsApi.ts` | Calls `/api/alerts` (GET/POST/PATCH/DELETE). Tests in `alertsApi.test.ts`. |
 | `scripts/verify.ps1` | One command that checks everything (see section 11). |
 
@@ -259,7 +259,7 @@ Bad input shows the 400 body: `try { Invoke-RestMethod "http://localhost:3000/ap
 Open `http://localhost:5173`, fill the form, click Search. Data is fictional (seed: 2027-01-01 to 2027-03-01; e.g. MNL→SIN on 2027-01-05).
 
 **Trace one click yourself (where to look):**
-1. `frontend/src/App.tsx`, `onSubmit`: stops the page reload (`e.preventDefault()`), sets status to `loading`.
+1. `frontend/src/SearchForm.tsx`, `submit`: stops the page reload (`e.preventDefault()`), calls `onSubmit` → `onSearch` in `App.tsx` → `runSearch` sets status to `loading`.
 2. → `searchFlights(form)` in `frontend/src/searchApi.ts`: `toQueryString` builds the URL, `fetch` sends it.
 3. → Vite proxy → api → section 12.
 4. → `readSearchResponse(status, body)`: 200 → `ok`, 400 → `invalid` (field errors), anything else → `failed`.
@@ -309,7 +309,7 @@ Since Phase 8 these need a login (see §17); without one → 401. (Phase 6 used 
 | `DELETE /api/alerts/7` | none | **204** (empty) | 404 |
 
 **Trace a PATCH yourself (where to look):**
-1. `frontend/src/Alerts.tsx`: the Pause button → `run(() => setAlertActive(a.id, !a.active))`.
+1. `frontend/src/AlertList.tsx`: the Pause button → `onToggleActive(a)` → in `Alerts.tsx`: `run(() => setAlertActive(a.id, !a.active), ...)`.
 2. → `frontend/src/alertsApi.ts`, `send('PATCH', '/api/alerts/7', { active: false })`: `JSON.stringify` + header `Content-Type: application/json`.
 3. → Vite proxy → api: `express.json()` middleware puts `{ active: false }` in `req.body`.
 4. → `app.patch('/api/alerts/:id', ...)` in `backend/src/server.ts`: `parseAlertId` (bad → 404), `parseAlertInput(req.body, 'update')` (bad → 400).
@@ -376,3 +376,23 @@ Then `docker compose logs api --tail 5` (project root) shows why. `docker compos
 - **Focus management** = moving keyboard focus on purpose when the screen redraws, so a keyboard user isn't dropped back at the top. Done in `useEffect` (runs after drawing). Unity comparison: like setting `EventSystem.current.SetSelectedGameObject` after a menu opens, so the gamepad has something selected.
 - **Live regions:** `aria-live="polite"` / `role="status"` = "read changes here aloud"; `role="alert"` = read now (errors). Keep them short.
 - **Contrast:** WCAG AA = 4.5:1 for normal text, 3:1 for focus rings and big text. Measured with a small script; opacity-faded text failed, so greyed rows use a grey colour instead.
+
+---
+
+## 20. Component structure (UI phase F3)
+
+**Where things live:**
+| File | Job |
+|---|---|
+| `App.tsx` | **Owner:** search form values, results status, login, airports; runs the search; moves focus |
+| `AppHeader.tsx` | Skip link, brand, badge, email + Log out |
+| `SearchForm.tsx` | Draws the search fields; reports changes / submit |
+| `SearchResults.tsx` | Draws whichever state the status says; pager; results table |
+| `Alerts.tsx` | **Owner:** alert list, form values, busy, messages, delete question; runs the requests; moves focus |
+| `AlertForm.tsx` / `AlertList.tsx` | Draw the alert form / the alerts table; report clicks |
+| `Field.tsx` | `Field`, `AirportSelect`, `RouteFields` (From + To rule), `CabinSelect` |
+
+- **Props down, callbacks up** (React): a parent passes data to a child as props (`form={form}`) and a function for the child to call (`onChange={setForm}`). The child never changes the parent's state itself. Unity comparison: like a UI prefab with public fields filled in by its manager plus a `UnityEvent` the manager listens to. Where it breaks: the child has no copy; it redraws from the props every time.
+- **`ref` as a prop** (React 19): `<SearchForm ref={formRef} …/>` passes the owner's `useRef` box down, so the owner can still focus a field inside the child.
+- **`key` on two branches:** `key="confirm"` / `key="actions"` makes React swap the whole button group instead of reusing "Yes, delete" as "Edit" (which flashed red).
+- **Trace a search click now:** `SearchForm` `submit` → `onSubmit` → `App` `onSearch` → `runSearch` → `searchApi.ts` → `setStatus` → `SearchResults` redraws.

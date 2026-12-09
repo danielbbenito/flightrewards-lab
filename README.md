@@ -81,10 +81,12 @@ backend/src/auth/           password hashing, session tokens, cookie reading (+ 
 backend/src/partner/        server.ts = the FAKE partner airline; client.ts = timeout, retries, checking its data (+ unit tests)
 backend/src/db/             connection pool, migration runner, seed
 backend/integration/        integration tests against the running API
-frontend/src/App.tsx        search form + results
+frontend/src/App.tsx        the page: search state + requests; puts the pieces below together
+frontend/src/AppHeader.tsx, SearchForm.tsx, SearchResults.tsx   header, search form, results card
 frontend/src/Login.tsx      log in / create account form
-frontend/src/Alerts.tsx     alert form + list (shown when logged in)
+frontend/src/Alerts.tsx     alert state + requests (shown when logged in); draws AlertForm.tsx + AlertList.tsx
+frontend/src/Field.tsx      shared form pieces: Field, AirportSelect, RouteFields, CabinSelect
 frontend/src/*Api.ts        fetch calls + pure helpers (+ unit tests)
-docs/                       progress, architecture, cheat sheet
+docs/                       progress, architecture, cheat sheet, DESIGN.md (UI handoff)
 ```
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

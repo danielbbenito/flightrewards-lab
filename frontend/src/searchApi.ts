@@ -63,6 +63,11 @@ export function readSearchResponse(status: number, body: unknown): SearchOutcome
   return { kind: 'failed', message: typeof b.message === 'string' ? b.message : GENERIC_FAILURE };
 }
 
+// Total pages for the pager: rounded UP (6 results, 5 per page -> 2 pages).
+export function pageCount(total: number, pageSize: number): number {
+  return Math.ceil(total / pageSize);
+}
+
 export async function searchFlights(form: SearchForm, page: number): Promise<SearchOutcome> {
   try {
     const res = await fetch(`/api/flights?${toQueryString(form, page)}`); // Vite proxies /api to the api container

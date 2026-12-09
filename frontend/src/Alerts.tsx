@@ -1,23 +1,28 @@
-// Flight alerts of the logged-in user: a form that creates OR edits, and the list with Pause/Resume, Edit, Delete.
-// After every change we fetch the list again, so the screen always shows what the database holds.
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+// Flight alerts of the logged-in user. This file owns the state and the requests; the drawing is in
+// AlertForm (create OR edit) and AlertList (the table). After every change we fetch the list again,
+// so the screen always shows what the database holds.
+import { useEffect, useRef, useState } from 'react';
 import {
   listAlerts, createAlert, updateAlert, setAlertActive, deleteAlert, alertToForm,
-  type Alert, type AlertForm, type AlertListOutcome, type AlertOutcome,
+  type Alert, type AlertForm as AlertValues, type AlertListOutcome, type AlertOutcome,
 } from './alertsApi.ts';
-import { Field, AirportSelect } from './Field.tsx';
-import { destinationsFor, keepDestination, type Airport } from './airportsApi.ts';
+import { AlertForm } from './AlertForm.tsx';
+import { AlertList } from './AlertList.tsx';
+import type { Airport } from './airportsApi.ts';
 
 // Starting values: a route and dates inside the fictional seed data.
-const EMPTY: AlertForm = {
+const EMPTY: AlertValues = {
   origin: 'MNL', destination: 'SIN', departFrom: '2027-01-05', departTo: '2027-01-12',
   passengers: '1', maxPoints: '', cabin: '',
 };
 
+const routeOf = (a: { origin: string; destination: string }) =>
+  `${a.origin.toUpperCase()} → ${a.destination.toUpperCase()}`;
+
 // airports: the From/To dropdown list, loaded once by App (null = not loaded: plain inputs instead).
 export function Alerts({ airports }: { airports: Airport[] | null }) {
   const [list, setList] = useState<AlertListOutcome | { kind: 'loading' }>({ kind: 'loading' });
-  const [form, setForm] = useState<AlertForm>(EMPTY);
+  const [form, setForm] = useState<AlertValues>(EMPTY);
   const [editingId, setEditingId] = useState<number | null>(null); // null = the form creates a new alert
   const [busy, setBusy] = useState(false);                         // a request is running: buttons off
   const [outcome, setOutcome] = useState<AlertOutcome | null>(null); // result of the last save/delete
@@ -67,12 +72,10 @@ export function Alerts({ airports }: { airports: Airport[] | null }) {
     if (result.kind !== 'invalid') await reload(); // ok: show the change; 404: show that it's gone
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const route = `${form.origin.toUpperCase()} → ${form.destination.toUpperCase()}`;
+  function onSubmit() {
     run(
       () => (editingId === null ? createAlert(form) : updateAlert(editingId, form)),
-      editingId === null ? `Alert created: ${route}.` : `Changes saved: ${route}.`,
+      editingId === null ? `Alert created: ${routeOf(form)}.` : `Changes saved: ${routeOf(form)}.`,
       () => { setForm(EMPTY); setEditingId(null); },
     );
   }
@@ -85,9 +88,16 @@ export function Alerts({ airports }: { airports: Airport[] | null }) {
     setConfirmingId(null);
   }
 
-  // Escape inside a row's "Delete this alert?" question = Cancel.
-  function onConfirmKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') cancelDelete();
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(EMPTY);
+    setOutcome(null);
+  }
+
+  function askDelete(a: Alert) {
+    setNotice(null);
+    setRefocusId(null);
+    setConfirmingId(a.id);
   }
 
   function cancelDelete() {
@@ -95,62 +105,12 @@ export function Alerts({ airports }: { airports: Airport[] | null }) {
     setConfirmingId(null);
   }
 
-  const update = (name: keyof AlertForm) =>
-    (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [name]: e.target.value });
-
-  // From changed: To only offers airports with flights from it, so a To that no longer fits is cleared.
-  function onOrigin(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const origin = e.target.value;
-    setForm({ ...form, origin, destination: airports ? keepDestination(airports, origin, form.destination) : form.destination });
-  }
-
-  const fieldErrors = outcome?.kind === 'invalid' ? outcome.errors : {};
-
   return (
     // Drawn by App only when logged in; the API also refuses alert requests without a login (401).
     <div>
-      <form ref={formRef} className="form-grid" onSubmit={onSubmit} noValidate>
-        {editingId !== null && <p className="editing-note">Editing an alert: change the fields, then Save changes.</p>}
-        <Field label="From" error={fieldErrors.origin}>
-          <AirportSelect airports={airports} value={form.origin} onChange={onOrigin} />
-        </Field>
-        <Field label="To" error={fieldErrors.destination}>
-          <AirportSelect airports={airports && destinationsFor(airports, form.origin)}
-            value={form.destination} onChange={update('destination')} />
-        </Field>
-        <Field label="Departing from" error={fieldErrors.departFrom}>
-          <input type="date" value={form.departFrom} onChange={update('departFrom')} />
-        </Field>
-        <Field label="Departing until" error={fieldErrors.departTo}>
-          <input type="date" value={form.departTo} onChange={update('departTo')} />
-        </Field>
-        <Field label="Passengers" error={fieldErrors.passengers}>
-          <input type="number" min={1} max={9} value={form.passengers} onChange={update('passengers')} />
-        </Field>
-        <Field label="Max points" error={fieldErrors.maxPoints}>
-          <input type="number" value={form.maxPoints} onChange={update('maxPoints')} placeholder="No limit" />
-        </Field>
-        <Field label="Cabin" error={fieldErrors.cabin}>
-          <select value={form.cabin} onChange={update('cabin')}>
-            <option value="">Any cabin</option>
-            <option value="economy">Economy</option>
-            <option value="premium_economy">Premium economy</option>
-            <option value="business">Business</option>
-            <option value="first">First</option>
-          </select>
-        </Field>
-        <div className="form-actions">
-          {fieldErrors.body && <span className="field-error">{fieldErrors.body}</span>}
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? 'Saving…' : editingId === null ? 'Create alert' : 'Save changes'}
-          </button>
-          {editingId !== null && (
-            <button type="button" disabled={busy} onClick={() => { setEditingId(null); setForm(EMPTY); setOutcome(null); }}>
-              Cancel edit
-            </button>
-          )}
-        </div>
-      </form>
+      <AlertForm ref={formRef} form={form} airports={airports} editing={editingId !== null} busy={busy}
+        errors={outcome?.kind === 'invalid' ? outcome.errors : {}}
+        onChange={setForm} onSubmit={onSubmit} onCancelEdit={cancelEdit} />
 
       <div ref={listRef} className="alerts-list">
         {/* role="status": screen readers read out new text here politely (after what they're saying).
@@ -178,59 +138,12 @@ export function Alerts({ airports }: { airports: Airport[] | null }) {
           </div>
         )}
         {list.kind === 'ok' && list.alerts.length > 0 && (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Route</th><th>Departing</th><th className="num">Passengers</th><th className="num">Max points</th>
-                  <th>Cabin</th><th>Status</th><th><span className="visually-hidden">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.alerts.map((a) => {
-                  const route = `${a.origin} → ${a.destination}`;
-                  return (
-                    // key: the database id is unique and never changes, the ideal key.
-                    <tr key={a.id} className={a.active ? '' : 'paused'}>
-                      <td data-label="Route"><strong>{route}</strong></td>
-                      <td data-label="Departing">{a.departFrom === a.departTo ? a.departFrom : `${a.departFrom} to ${a.departTo}`}</td>
-                      <td data-label="Passengers" className="num">{a.passengers}</td>
-                      <td data-label="Max points" className="num">{a.maxPoints === null ? 'No limit' : a.maxPoints.toLocaleString()}</td>
-                      <td data-label="Cabin">
-                        {a.cabin === null ? <span className="tag">Any</span> : <span className={`tag ${a.cabin}`}>{a.cabin.replace('_', ' ')}</span>}
-                      </td>
-                      <td data-label="Status"><span className={`tag ${a.active ? 'active' : 'paused'}`}>{a.active ? 'Active' : 'Paused'}</span></td>
-                      <td data-label="Actions">
-                        {confirmingId === a.id ? (
-                          // Deleting can't be undone, so the row asks first. Focus goes to Cancel (effect above);
-                          // Escape also cancels.
-                          <div className="row-actions confirm" role="group" aria-label={`Delete ${route}?`} onKeyDown={onConfirmKey}>
-                            <span className="confirm-text">Delete this alert?</span>
-                            <button className="small danger-solid" disabled={busy}
-                              onClick={() => run(() => deleteAlert(a.id), `Alert deleted: ${route}.`)}>Yes, delete</button>
-                            <button className="small cancel" disabled={busy} onClick={cancelDelete}>Cancel</button>
-                          </div>
-                        ) : (
-                          // aria-label: "Edit MNL → SIN" instead of five identical "Edit" buttons for a screen reader.
-                          <div className="row-actions">
-                            <button className={a.active ? 'small' : 'small primary resume'} disabled={busy}
-                              aria-label={`${a.active ? 'Pause' : 'Resume'} ${route}`}
-                              onClick={() => run(() => setAlertActive(a.id, !a.active), `Alert ${a.active ? 'paused' : 'resumed'}: ${route}.`)}>
-                              {a.active ? 'Pause' : 'Resume'}
-                            </button>
-                            <button className="small" disabled={busy} aria-label={`Edit ${route}`} onClick={() => startEdit(a)}>Edit</button>
-                            <button className="small danger" disabled={busy} aria-label={`Delete ${route}`}
-                              data-delete={a.id}
-                              onClick={() => { setNotice(null); setRefocusId(null); setConfirmingId(a.id); }}>Delete</button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <AlertList alerts={list.alerts} busy={busy} confirmingId={confirmingId}
+            onToggleActive={(a) => run(() => setAlertActive(a.id, !a.active), `Alert ${a.active ? 'paused' : 'resumed'}: ${routeOf(a)}.`)}
+            onEdit={startEdit}
+            onAskDelete={askDelete}
+            onConfirmDelete={(a) => run(() => deleteAlert(a.id), `Alert deleted: ${routeOf(a)}.`)}
+            onCancelDelete={cancelDelete} />
         )}
       </div>
     </div>
