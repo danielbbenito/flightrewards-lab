@@ -3,19 +3,22 @@
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
 ## Pivot (2026-12-09): UI first, studying paused
-Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1 done (below). Next step: UI phase F2 (accessibility + form/state UX), in a new session.** Phase 12 moves after the UI, only if time.
+Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1 and F2 done (F2 below). Next step: decide with Daniel what's next (more UI polish, or submit), in a new session.** Phase 12 moves after the UI, only if time.
 
-## Last built phase: F1 — Polished, responsive UI (built 2026-12-09, branch `phase-f1-ui`)
+## Last built phase: F2 — Accessibility + form/state UX (built 2026-12-09, branch `phase-f2-ux`)
 
-**Built** (no new dependencies: one plain CSS file that Vite imports):
-- `frontend/src/styles.css`: CSS variables (colours, radius, shadow), header bar, cards, 4/2-column form grid, buttons (primary/danger/small), tables with tags (cabin, Active/Paused), states (skeleton loading, error banner, empty panel), focus rings, reduced-motion. Phones (≤640 px): tables turn into stacked cards using each cell's `data-label`, the form stays 2 columns (1 below 360 px), and a long email is cut with "…".
-- `frontend/src/Field.tsx`: label + input + the API's error under it (red border), replacing three copies of `errorFor`.
-- `App.tsx`: header (brand, "Fictional practice data" badge, email + Log out), search card, results card (`aria-live`), "Try again" on a failed search repeats the last search + page (`lastRun` ref). `Alerts.tsx`, `Login.tsx`: same field/table/state styles; alert list "Try again"; "Saving…" while busy.
-- Daniel's requests (same day): a paused alert's whole row is greyed out except a blue Resume button. From/To are dropdowns "City (CODE)" sorted by city (typing a letter jumps there, a browser feature), fed by a new `GET /api/airports` (`server.ts`) via `airportsApi.ts` + `AirportSelect` in `Field.tsx`; if the list fails to load, a plain code input is shown instead. Tests first: 1 integration test (failed with 404, then passed), 3 frontend unit tests (failed: module missing, then passed). `verify.ps1` All checks passed (53 + 26 unit, 17 integration). Browser: 10 airports listed Cebu…Tokyo, typing "L" selected London (LHR), LHR→SIN search → 4 flights, paused row screenshot.
+**Built** (no new dependencies):
+- **No dead-end routes:** `GET /api/airports` (`server.ts`) now gives each airport `destinations` (codes it has flights to, `ARRAY(SELECT DISTINCT …)` over `flights`). `airportsApi.ts`: `destinationsFor` (To list for a From) + `keepDestination` (clear To if the new From doesn't fly there). Used in both the search and alert forms.
+- `Field.tsx`: real `<label htmlFor>` + `useId`; errors linked with `aria-invalid` + `aria-describedby` (via `cloneElement`); the error text is no longer inside the label (it was becoming part of the field's name).
+- `App.tsx`: after Previous/Next/Last/Try again, focus goes to the results heading (`h2`, `tabIndex={-1}`); after a 400, to the first invalid field. One short hidden `aria-live` sentence ("6 flights found, page 2 of 2.") instead of the whole results card being live. "Skip to results" link; brand is the page's `h1`.
+- `Alerts.tsx`: inline "Delete this alert? Yes, delete / Cancel" replaces `window.confirm` (focus on Cancel, Escape cancels, focus returns to Delete). Green success message (`role="status"`) after create/save/pause/resume/delete; focus moves to it when the focused button disappeared (deleted row). Edit moves focus to the form. Row buttons have full names ("Edit MNL → SIN").
+- `styles.css`: skip link, success banner, solid red "Yes, delete", focus ring now 3:1+ (primary blue; light blue on the dark header), success green darkened, paused row greyed by colour instead of opacity (opacity text measured 2.7:1 and 1.9:1, below 4.5:1).
 
-**Verified (2026-12-09):** `verify.ps1` All checks passed (53 backend + 23 frontend unit, 16 integration, 4 services), run again after the last CSS change. Browser pane, desktop: idle, results (MNL→SIN), field errors (MNL→MNL, 12 pax), page 2 of 2 (SIN→LHR), empty (SIN→HKG), login, alerts with Active + Paused. Mobile 375 px: header, form, result cards, loading skeleton + failed banner (db stopped with `docker compose stop db`, started again, data kept), Try again → 6 results, alert cards, login. A local test account `f1-screens@example.test` with 2 alerts now exists in the dev database.
+**Verified (2026-12-09):** tests first: 1 integration test (failed: no `destinations`), 3 frontend unit tests (failed: exports missing), then 18/18 and 29/29. `verify.ps1` All checks passed (53 backend + 29 frontend unit, 18 integration, 4 services). Real request: CEB → [SIN] only; SIN has no HKG. Browser pane, desktop: To for MNL = its 7 destinations; From CEB kept To SIN; From DXB cleared To and offered only MNL; empty To → 400, focus on To with its error linked; SIN→LHR Next (keyboard) → focus on "6 flights found", next Tab = Previous; skip link visible on first Tab and focuses results; alert created → message; Delete → Cancel focused, Escape → back to Delete; Yes, delete → message focused (test alert 122 created and deleted again; account `f1-screens@example.test` back to its 2 alerts); Edit → focus on From. Mobile 375 px: 400 on 12 passengers, inputs in each row at the same height (measured), alert cards, paused card, delete question in a card. Contrast: every text pair ≥ 4.5:1 after the fixes (script, not a browser tool). Found and fixed during checks: React `autoFocus` did not move focus when the question opened while another field had focus; replaced by an explicit focus `useEffect`.
 
-**Gaps (for F2):** after Next/Previous the results block is redrawn, so keyboard focus is lost; Delete still uses `window.confirm`; no success message after saving an alert; when one field has an error, its grid row grows and neighbours misalign slightly; routes with no flights can still be picked in the dropdowns (they give the "no seats" panel).
+**Not checked:** a real screen reader (NVDA/Narrator) was not run; the login form's new label links were checked by typecheck + shared `Field` only, not by logging out (no password at hand for the test account).
+
+**Gaps:** "Yes, delete / Cancel" wraps to two lines in the narrow desktop actions column; focus on the results heading shows no ring (screen readers announce it, sighted keyboard users see the page scroll).
 
 **Paused study (resume here):** debugging drill 14a, run 2026-12-09 on a throwaway branch `drill-14a` (discarded; no code changes kept). Bug 1 (SQL, search) and bug 2 (API, alert PATCH) found and fixed by Daniel with hints, `verify.ps1` All checks passed after each. Bug 3 (React, pagination ticket) not started; Claude has the details. Daniel also asked for a plain-language rewrite of cheat sheet §12.
 
@@ -47,7 +50,8 @@ Daniel's call: finish the project + a polished UI/front end ASAP for his job sub
 | 7 Tier A completion | 2026-12-08 | 6 integration tests (`verify.ps1` runs them), README, seed fix (TRUNCATE refused on a fresh db → DELETE airports). Fresh clone verified. Hands-on: Daniel wrote the active-before-paused integration test. |
 | 8 Auth + ownership | 2026-12-08 | Migration 003 (`password_hash`, `sessions`), `auth/auth.ts` (scrypt, session tokens), register/login/logout/me, `requireUser` on alerts, ownership via `AND user_id`. 9 + 5 unit, 12 integration tests. Hands-on: Daniel refused password = email. |
 | 10 External API | 2026-12-08 | See "Phase 10" above. |
-| F1 Polished UI | 2026-12-09 | See "F1" above. |
+| F1 Polished UI | 2026-12-09 | `styles.css` (one plain CSS file: variables, cards, form grid, tables → cards on phones, skeleton/error/empty states), `Field.tsx`, header with Log out, From/To dropdowns from new `GET /api/airports`, greyed paused rows. `verify.ps1` passed; desktop + 375 px screenshots. |
+| F2 Accessibility + UX | 2026-12-09 | See "F2" above. |
 | Workflow | 2026-12-04 | `/phase` skill, `scripts/verify.ps1` (typechecks, tests, services running (4 since Phase 10), health), one phase per session. |
 
 ## Decisions
