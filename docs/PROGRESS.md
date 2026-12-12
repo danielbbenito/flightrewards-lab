@@ -2,7 +2,10 @@
 
 Short on purpose: current state + what's next. Older detail lives in git history (`git log -p docs/PROGRESS.md`).
 
-## Pivot (2026-12-09): UI first, studying paused
+## Studying resumed (2026-12-12)
+Coding challenge: 2027-01-05 at the earliest. Short daily sessions, one topic at a time, in priority order: (1) explain the search request UI → Postgres → back, (2) database speed with lots of data (indexes, `EXPLAIN`, pagination, pooling) on `flights`, (3) DevOps basics (502 vs 504, the partner client, Docker, reverse proxies), (4) planning features out loud + grilling. **Next step: session 1 on priority 1.**
+
+## Pivot (2026-12-09): UI first, studying paused (now lifted)
 Daniel's call: finish the project + a polished UI/front end ASAP for his job submission; studying (questions, drills, hands-on) resumes after submission. **F1–F4 and S1 done. Next step: Daniel deletes `docs/SUBMISSION.md` (he writes his own email; a draft shouldn't sit in the public repo), takes the 4 README screenshots (after F4, so they show the final look), pushes; confirm the first GitHub Actions run is green; record OBS walkthrough; send his email. Phase 12 only if time.**
 
 ## Last built phase: F4 — Brand touch (built 2026-12-09, branch `phase-f4-brand`)
